@@ -500,9 +500,6 @@
     <data name="GithubIssues" xml:space="preserve">
         <value>問題回報</value>
     </data>
-    <data name="KoFi" xml:space="preserve">
-        <value>Ko-Fi 贊助</value>
-    </data>
     <data name="Help" xml:space="preserve">
         <value>說明</value>
     </data>

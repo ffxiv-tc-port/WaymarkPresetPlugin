@@ -58,14 +58,6 @@ public partial class ConfigWindow
                 if (ImGui.Button(Language.GithubIssues))
                     Dalamud.Utility.Util.OpenLink("https://github.com/Infiziert90/WaymarkPresetPlugin/issues");
             }
-
-            ImGui.SameLine();
-
-            using (ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.12549f, 0.74902f, 0.33333f, 0.6f)))
-            {
-                if (ImGui.Button(Language.KoFi))
-                    Dalamud.Utility.Util.OpenLink("https://ko-fi.com/infiii");
-            }
         }
     }
 }

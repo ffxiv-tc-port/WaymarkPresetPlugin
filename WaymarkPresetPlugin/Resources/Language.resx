@@ -508,9 +508,6 @@
     <data name="GithubIssues" xml:space="preserve">
         <value>Issues</value>
     </data>
-    <data name="KoFi" xml:space="preserve">
-        <value>Ko-Fi Tip</value>
-    </data>
     <data name="Help" xml:space="preserve">
         <value>Help</value>
     </data>

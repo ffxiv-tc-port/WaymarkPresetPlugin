@@ -969,15 +969,6 @@ namespace WaymarkPresetPlugin.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Ko-Fi Tip.
-        /// </summary>
-        internal static string KoFi {
-            get {
-                return ResourceManager.GetString("KoFi", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Search Zones.
         /// </summary>
         internal static string LibraryWindowTextZoneSearchLabel {
