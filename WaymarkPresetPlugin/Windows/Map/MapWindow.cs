@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,7 +23,8 @@ public class MapWindow : Window, IDisposable
     private readonly Plugin Plugin;
 
     private Dictionary<uint, MapViewState> MapViewStateData { get; set; } = new();
-    private readonly Dictionary<ushort, List<IDalamudTextureWrap>> MapTextureDict = new();
+    // 每個區域的清單與 ZoneInfoHandler 的 mapInfo 等長、同序；缺貼圖的子地圖是 null。
+    private readonly Dictionary<ushort, List<IDalamudTextureWrap?>> MapTextureDict = new();
     private readonly Mutex MapTextureDictMutex = new();
     private int CapturedWaymarkIndex { get; set; } = -1;
     private Vector2 CapturedWaymarkOffset { get; set; } = new(0, 0);
@@ -127,179 +129,197 @@ public class MapWindow : Window, IDisposable
             return;
         }
 
-        if (MapTextureDict.ContainsKey((ushort)territoryTypeIDToShow))
+        // 繪製中擲例外也要放鎖：互斥鎖可重入，漏放一次之後背景載入就永遠等不到。
+        try
         {
-            if (MapTextureDict[(ushort)territoryTypeIDToShow].Count < 1)
+            if (MapTextureDict.ContainsKey((ushort)territoryTypeIDToShow))
             {
-                ImGui.TextUnformatted(Language.MapWindowTextNoMapsAvailable);
-            }
-            else
-            {
-                //	Some things that we'll need as we (attempt to) draw the map.
-                var mapList = MapTextureDict[(ushort)territoryTypeIDToShow];
-                var mapInfo = ZoneInfoHandler.GetMapInfoFromTerritoryTypeID(territoryTypeIDToShow);
-                var cursorPosText = "X: ---, Y: ---";
-                var windowSize = ImGui.GetWindowSize();
-                var mapWidgetSizePx = Math.Min(windowSize.X - 15 * ImGuiHelpers.GlobalScale, windowSize.Y - 63 * ImGuiHelpers.GlobalScale);
-
-                //	Ensure that the submap/zoom/pan for this map exists.
-                MapViewStateData.TryAdd(territoryTypeIDToShow, new MapViewState());
-                for (var i = MapViewStateData[territoryTypeIDToShow].SubMapViewData.Count; i < mapInfo.Length; ++i)
-                    MapViewStateData[territoryTypeIDToShow].SubMapViewData.Add(new MapViewState.SubMapViewState(GetDefaultMapZoom(mapInfo[i].SizeFactor), new Vector2(0.5f)));
-
-                //	Aliases
-                var io = ImGui.GetIO();
-                ref var selectedSubMapIndex = ref MapViewStateData[territoryTypeIDToShow].SelectedSubMapIndex;
-                if (selectedSubMapIndex < mapList.Count)
+                if (MapTextureDict[(ushort)territoryTypeIDToShow].All(t => t == null))
                 {
-                    //	Aliases
-                    ref var mapZoom = ref MapViewStateData[territoryTypeIDToShow].SubMapViewData[selectedSubMapIndex].Zoom;
-                    ref var mapPan = ref MapViewStateData[territoryTypeIDToShow].SubMapViewData[selectedSubMapIndex].Pan;
-
-                    using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero))
-                    using (var child = ImRaii.Child("##MapImageContainer", new Vector2(mapWidgetSizePx), false, ImGuiWindowFlags.NoDecoration))
-                    {
-                        if (child.Success)
-                        {
-                            Vector2 mapLowerBounds = new(Math.Min(1.0f, Math.Max(0.0f, mapPan.X - mapZoom * 0.5f)), Math.Min(1.0f, Math.Max(0.0f, mapPan.Y - mapZoom * 0.5f)));
-                            Vector2 mapUpperBounds = new(Math.Min(1.0f, Math.Max(0.0f, mapPan.X + mapZoom * 0.5f)), Math.Min(1.0f, Math.Max(0.0f, mapPan.Y + mapZoom * 0.5f)));
-                            ImGui.ImageButton(mapList[selectedSubMapIndex].Handle, new Vector2(mapWidgetSizePx), mapLowerBounds, mapUpperBounds, 0, new Vector4(0, 0, 0, 1), new Vector4(1, 1, 1, 1));
-
-                            var mapWidgetScreenPos = ImGui.GetItemRectMin();
-                            if (ImGui.IsItemHovered() && CapturedWaymarkIndex < 0)
-                            {
-                                if (io.MouseWheel < 0)
-                                    mapZoom *= 1.1f;
-                                if (io.MouseWheel > 0)
-                                    mapZoom *= 0.9f;
-                            }
-
-                            mapZoom = Math.Min(1.0f, Math.Max(0.01f, mapZoom));
-                            if (ImGui.IsItemActive() && io.MouseDown[0])
-                            {
-                                var mouseDragDelta = io.MouseDelta;
-                                //	If we have a captured waymark, convert it to screen coordinates, add on the mouse delta, and then convert it back and save off the new location as-appropriate
-                                if (CapturedWaymarkIndex > -1 && CapturedWaymarkIndex < marker2dCoords.Length)
-                                {
-                                    var capturedMarkerPixelCoords = MapTextureCoordsToScreenCoords(
-                                        mapInfo[selectedSubMapIndex].GetPixelCoordinates(marker2dCoords[CapturedWaymarkIndex]),
-                                        mapLowerBounds,
-                                        mapUpperBounds,
-                                        new Vector2(mapWidgetSizePx),
-                                        mapWidgetScreenPos);
-
-                                    capturedMarkerPixelCoords += mouseDragDelta;
-                                    var capturedMarkerTexCoords = MapScreenCoordsToMapTextureCoords(
-                                        capturedMarkerPixelCoords,
-                                        mapLowerBounds,
-                                        mapUpperBounds,
-                                        new Vector2(mapWidgetSizePx),
-                                        mapWidgetScreenPos);
-
-                                    marker2dCoords[CapturedWaymarkIndex] = mapInfo[selectedSubMapIndex].GetMapCoordinates(capturedMarkerTexCoords);
-                                    if (Plugin.EditorWindow.EditingPreset && Plugin.EditorWindow.ScratchEditingPreset != null)
-                                    {
-                                        Plugin.EditorWindow.ScratchEditingPreset.Waymarks[CapturedWaymarkIndex].X = marker2dCoords[CapturedWaymarkIndex].X;
-                                        Plugin.EditorWindow.ScratchEditingPreset.Waymarks[CapturedWaymarkIndex].Z = marker2dCoords[CapturedWaymarkIndex].Y;
-                                    }
-                                }
-                                //	Otherwise, we're just panning the map.
-                                else
-                                {
-                                    mapPan.X -= mouseDragDelta.X * mapZoom / mapWidgetSizePx;
-                                    mapPan.Y -= mouseDragDelta.Y * mapZoom / mapWidgetSizePx;
-                                }
-                            }
-                            else
-                            {
-                                CapturedWaymarkIndex = -1;
-                            }
-
-                            mapPan.X = Math.Min(1.0f - mapZoom * 0.5f, Math.Max(0.0f + mapZoom * 0.5f, mapPan.X));
-                            mapPan.Y = Math.Min(1.0f - mapZoom * 0.5f, Math.Max(0.0f + mapZoom * 0.5f, mapPan.Y));
-
-                            if (ImGui.IsItemHovered())
-                            {
-                                var mapPixelCoords = ImGui.GetMousePos() - mapWidgetScreenPos;
-                                //	If we are dragging a marker, offset the mouse position in here to show the actual point location, not the mouse position).
-                                if (showingEditingView && CapturedWaymarkIndex > -1)
-                                    mapPixelCoords += CapturedWaymarkOffset;
-
-                                var mapNormCoords = mapPixelCoords / mapWidgetSizePx * (mapUpperBounds - mapLowerBounds) + mapLowerBounds;
-                                var mapRealCoords = mapInfo[selectedSubMapIndex].GetMapCoordinates(mapNormCoords * 2048.0f);
-                                cursorPosText = $"X: {mapRealCoords.X:0.00}, Y: {mapRealCoords.Y:0.00}";
-                            }
-
-                            for (var i = 0; i < 8; ++i)
-                            {
-                                if (markerActiveFlags[i])
-                                {
-                                    var waymarkMapPt = MapTextureCoordsToScreenCoords(
-                                        mapInfo[selectedSubMapIndex].GetPixelCoordinates(marker2dCoords[i]),
-                                        mapLowerBounds,
-                                        mapUpperBounds,
-                                        new Vector2(mapWidgetSizePx),
-                                        mapWidgetScreenPos);
-
-                                    ImGui.GetWindowDrawList().AddImage(Plugin.WaymarkIconTextures[i].Handle, waymarkMapPt - WaymarkMapIconHalfSizePx, waymarkMapPt + WaymarkMapIconHalfSizePx);
-
-                                    //	Capture the waymark if appropriate.
-                                    if (showingEditingView &&
-                                        CapturedWaymarkIndex < 0 &&
-                                        io.MouseClicked[0] &&
-                                        io.MousePos.X >= mapWidgetScreenPos.X &&
-                                        io.MousePos.X <= mapWidgetScreenPos.X + mapWidgetSizePx &&
-                                        io.MousePos.Y >= mapWidgetScreenPos.Y &&
-                                        io.MousePos.Y <= mapWidgetScreenPos.Y + mapWidgetSizePx &&
-                                        io.MousePos.X >= waymarkMapPt.X - WaymarkMapIconHalfSizePx.X &&
-                                        io.MousePos.X <= waymarkMapPt.X + WaymarkMapIconHalfSizePx.X &&
-                                        io.MousePos.Y >= waymarkMapPt.Y - WaymarkMapIconHalfSizePx.Y &&
-                                        io.MousePos.Y <= waymarkMapPt.Y + WaymarkMapIconHalfSizePx.Y)
-                                    {
-                                        CapturedWaymarkIndex = i;
-                                        CapturedWaymarkOffset = waymarkMapPt - io.MousePos;
-                                    }
-                                }
-                            }
-
-                        }
-                    }
-
-                    ImGui.TextUnformatted(cursorPosText);
-                }
-
-                if (mapList.Count <= 1 || selectedSubMapIndex >= mapList.Count)
-                {
-                    selectedSubMapIndex = 0;
+                    ImGui.TextUnformatted(Language.MapWindowTextNoMapsAvailable);
                 }
                 else
                 {
-                    var subMapComboWidth = 0.0f;
-                    List<string> subMaps = [];
-                    for (var i = 0; i < mapInfo.Length; ++i)
+                    //	Some things that we'll need as we (attempt to) draw the map.
+                    var mapList = MapTextureDict[(ushort)territoryTypeIDToShow];
+                    var mapInfo = ZoneInfoHandler.GetMapInfoFromTerritoryTypeID(territoryTypeIDToShow);
+                    var cursorPosText = "X: ---, Y: ---";
+                    var windowSize = ImGui.GetWindowSize();
+                    var mapWidgetSizePx = Math.Min(windowSize.X - 15 * ImGuiHelpers.GlobalScale, windowSize.Y - 63 * ImGuiHelpers.GlobalScale);
+
+                    //	Ensure that the submap/zoom/pan for this map exists.
+                    MapViewStateData.TryAdd(territoryTypeIDToShow, new MapViewState());
+                    for (var i = MapViewStateData[territoryTypeIDToShow].SubMapViewData.Count; i < mapInfo.Length; ++i)
+                        MapViewStateData[territoryTypeIDToShow].SubMapViewData.Add(new MapViewState.SubMapViewState(GetDefaultMapZoom(mapInfo[i].SizeFactor), new Vector2(0.5f)));
+
+                    //	Aliases
+                    var io = ImGui.GetIO();
+                    ref var selectedSubMapIndex = ref MapViewStateData[territoryTypeIDToShow].SelectedSubMapIndex;
+                    // 地圖檢視檔可能被手改或損壞：索引為負、子地圖狀態為 null 都先修正。
+                    if (selectedSubMapIndex < 0 || selectedSubMapIndex >= mapList.Count)
+                        selectedSubMapIndex = 0;
+                    var subMapViewData = MapViewStateData[territoryTypeIDToShow].SubMapViewData;
+                    if (selectedSubMapIndex < subMapViewData.Count && subMapViewData[selectedSubMapIndex] == null)
+                        subMapViewData[selectedSubMapIndex] = new MapViewState.SubMapViewState(GetDefaultMapZoom(mapInfo[selectedSubMapIndex].SizeFactor), new Vector2(0.5f));
+
+                    if (selectedSubMapIndex < mapList.Count && mapList[selectedSubMapIndex] is { } mapTexture)
                     {
-                        var subMapName = mapInfo[i].PlaceNameSub.Trim().Length < 1
-                            ? Language.MapWindowTextUnnamedSubmapPlaceholder.Format(i + 1)
-                            : mapInfo[i].PlaceNameSub;
-                        subMaps.Add(subMapName);
-                        subMapComboWidth = Math.Max(subMapComboWidth, ImGui.CalcTextSize(subMapName).X);
+                        //	Aliases
+                        ref var mapZoom = ref MapViewStateData[territoryTypeIDToShow].SubMapViewData[selectedSubMapIndex].Zoom;
+                        ref var mapPan = ref MapViewStateData[territoryTypeIDToShow].SubMapViewData[selectedSubMapIndex].Pan;
+
+                        using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero))
+                        using (var child = ImRaii.Child("##MapImageContainer", new Vector2(mapWidgetSizePx), false, ImGuiWindowFlags.NoDecoration))
+                        {
+                            if (child.Success)
+                            {
+                                Vector2 mapLowerBounds = new(Math.Min(1.0f, Math.Max(0.0f, mapPan.X - mapZoom * 0.5f)), Math.Min(1.0f, Math.Max(0.0f, mapPan.Y - mapZoom * 0.5f)));
+                                Vector2 mapUpperBounds = new(Math.Min(1.0f, Math.Max(0.0f, mapPan.X + mapZoom * 0.5f)), Math.Min(1.0f, Math.Max(0.0f, mapPan.Y + mapZoom * 0.5f)));
+                                ImGui.ImageButton(mapTexture.Handle, new Vector2(mapWidgetSizePx), mapLowerBounds, mapUpperBounds, 0, new Vector4(0, 0, 0, 1), new Vector4(1, 1, 1, 1));
+
+                                var mapWidgetScreenPos = ImGui.GetItemRectMin();
+                                if (ImGui.IsItemHovered() && CapturedWaymarkIndex < 0)
+                                {
+                                    if (io.MouseWheel < 0)
+                                        mapZoom *= 1.1f;
+                                    if (io.MouseWheel > 0)
+                                        mapZoom *= 0.9f;
+                                }
+
+                                mapZoom = Math.Min(1.0f, Math.Max(0.01f, mapZoom));
+                                if (ImGui.IsItemActive() && io.MouseDown[0])
+                                {
+                                    var mouseDragDelta = io.MouseDelta;
+                                    //	If we have a captured waymark, convert it to screen coordinates, add on the mouse delta, and then convert it back and save off the new location as-appropriate
+                                    if (CapturedWaymarkIndex > -1 && CapturedWaymarkIndex < marker2dCoords.Length)
+                                    {
+                                        var capturedMarkerPixelCoords = MapTextureCoordsToScreenCoords(
+                                            mapInfo[selectedSubMapIndex].GetPixelCoordinates(marker2dCoords[CapturedWaymarkIndex]),
+                                            mapLowerBounds,
+                                            mapUpperBounds,
+                                            new Vector2(mapWidgetSizePx),
+                                            mapWidgetScreenPos);
+
+                                        capturedMarkerPixelCoords += mouseDragDelta;
+                                        var capturedMarkerTexCoords = MapScreenCoordsToMapTextureCoords(
+                                            capturedMarkerPixelCoords,
+                                            mapLowerBounds,
+                                            mapUpperBounds,
+                                            new Vector2(mapWidgetSizePx),
+                                            mapWidgetScreenPos);
+
+                                        marker2dCoords[CapturedWaymarkIndex] = mapInfo[selectedSubMapIndex].GetMapCoordinates(capturedMarkerTexCoords);
+                                        if (Plugin.EditorWindow.EditingPreset && Plugin.EditorWindow.ScratchEditingPreset != null)
+                                        {
+                                            Plugin.EditorWindow.ScratchEditingPreset.Waymarks[CapturedWaymarkIndex].X = marker2dCoords[CapturedWaymarkIndex].X;
+                                            Plugin.EditorWindow.ScratchEditingPreset.Waymarks[CapturedWaymarkIndex].Z = marker2dCoords[CapturedWaymarkIndex].Y;
+                                        }
+                                    }
+                                    //	Otherwise, we're just panning the map.
+                                    else
+                                    {
+                                        mapPan.X -= mouseDragDelta.X * mapZoom / mapWidgetSizePx;
+                                        mapPan.Y -= mouseDragDelta.Y * mapZoom / mapWidgetSizePx;
+                                    }
+                                }
+                                else
+                                {
+                                    CapturedWaymarkIndex = -1;
+                                }
+
+                                mapPan.X = Math.Min(1.0f - mapZoom * 0.5f, Math.Max(0.0f + mapZoom * 0.5f, mapPan.X));
+                                mapPan.Y = Math.Min(1.0f - mapZoom * 0.5f, Math.Max(0.0f + mapZoom * 0.5f, mapPan.Y));
+
+                                if (ImGui.IsItemHovered())
+                                {
+                                    var mapPixelCoords = ImGui.GetMousePos() - mapWidgetScreenPos;
+                                    //	If we are dragging a marker, offset the mouse position in here to show the actual point location, not the mouse position).
+                                    if (showingEditingView && CapturedWaymarkIndex > -1)
+                                        mapPixelCoords += CapturedWaymarkOffset;
+
+                                    var mapNormCoords = mapPixelCoords / mapWidgetSizePx * (mapUpperBounds - mapLowerBounds) + mapLowerBounds;
+                                    var mapRealCoords = mapInfo[selectedSubMapIndex].GetMapCoordinates(mapNormCoords * 2048.0f);
+                                    cursorPosText = $"X: {mapRealCoords.X:0.00}, Y: {mapRealCoords.Y:0.00}";
+                                }
+
+                                for (var i = 0; i < 8; ++i)
+                                {
+                                    if (markerActiveFlags[i])
+                                    {
+                                        var waymarkMapPt = MapTextureCoordsToScreenCoords(
+                                            mapInfo[selectedSubMapIndex].GetPixelCoordinates(marker2dCoords[i]),
+                                            mapLowerBounds,
+                                            mapUpperBounds,
+                                            new Vector2(mapWidgetSizePx),
+                                            mapWidgetScreenPos);
+
+                                        ImGui.GetWindowDrawList().AddImage(Plugin.WaymarkIconTextures[i].Handle, waymarkMapPt - WaymarkMapIconHalfSizePx, waymarkMapPt + WaymarkMapIconHalfSizePx);
+
+                                        //	Capture the waymark if appropriate.
+                                        if (showingEditingView &&
+                                            CapturedWaymarkIndex < 0 &&
+                                            io.MouseClicked[0] &&
+                                            io.MousePos.X >= mapWidgetScreenPos.X &&
+                                            io.MousePos.X <= mapWidgetScreenPos.X + mapWidgetSizePx &&
+                                            io.MousePos.Y >= mapWidgetScreenPos.Y &&
+                                            io.MousePos.Y <= mapWidgetScreenPos.Y + mapWidgetSizePx &&
+                                            io.MousePos.X >= waymarkMapPt.X - WaymarkMapIconHalfSizePx.X &&
+                                            io.MousePos.X <= waymarkMapPt.X + WaymarkMapIconHalfSizePx.X &&
+                                            io.MousePos.Y >= waymarkMapPt.Y - WaymarkMapIconHalfSizePx.Y &&
+                                            io.MousePos.Y <= waymarkMapPt.Y + WaymarkMapIconHalfSizePx.Y)
+                                        {
+                                            CapturedWaymarkIndex = i;
+                                            CapturedWaymarkOffset = waymarkMapPt - io.MousePos;
+                                        }
+                                    }
+                                }
+
+                            }
+                        }
+
+                        ImGui.TextUnformatted(cursorPosText);
+                    }
+                    else
+                    {
+                        ImGui.TextUnformatted(Language.MapWindowTextNoMapsAvailable);
                     }
 
-                    subMapComboWidth += 40.0f;
+                    if (mapList.Count <= 1 || selectedSubMapIndex >= mapList.Count)
+                    {
+                        selectedSubMapIndex = 0;
+                    }
+                    else
+                    {
+                        var subMapComboWidth = 0.0f;
+                        List<string> subMaps = [];
+                        for (var i = 0; i < mapInfo.Length; ++i)
+                        {
+                            var subMapName = mapInfo[i].PlaceNameSub.Trim().Length < 1
+                                ? Language.MapWindowTextUnnamedSubmapPlaceholder.Format(i + 1)
+                                : mapInfo[i].PlaceNameSub;
+                            subMaps.Add(subMapName);
+                            subMapComboWidth = Math.Max(subMapComboWidth, ImGui.CalcTextSize(subMapName).X);
+                        }
 
-                    ImGui.SameLine(Math.Max(mapWidgetSizePx /*- ImGui.CalcTextSize( cursorPosText ).X*/ - subMapComboWidth + 8, 0));
-                    ImGui.SetNextItemWidth(subMapComboWidth);
-                    ImGui.Combo("###SubmapDropdown", ref selectedSubMapIndex, subMaps.ToArray(), mapList.Count);
+                        subMapComboWidth += 40.0f;
+
+                        ImGui.SameLine(Math.Max(mapWidgetSizePx /*- ImGui.CalcTextSize( cursorPosText ).X*/ - subMapComboWidth + 8, 0));
+                        ImGui.SetNextItemWidth(subMapComboWidth);
+                        ImGui.Combo("###SubmapDropdown", ref selectedSubMapIndex, subMaps.ToArray(), mapList.Count);
+                    }
                 }
             }
-        }
-        else
-        {
-            ImGui.TextUnformatted(Language.MapWindowTextLoadingMaps);
-            LoadMapTextures((ushort)territoryTypeIDToShow);
-        }
+            else
+            {
+                ImGui.TextUnformatted(Language.MapWindowTextLoadingMaps);
+                LoadMapTextures((ushort)territoryTypeIDToShow);
+            }
 
-        MapTextureDictMutex.ReleaseMutex();
+        }
+        finally
+        {
+            MapTextureDictMutex.ReleaseMutex();
+        }
     }
 
     private static Vector2 MapTextureCoordsToScreenCoords(Vector2 mapTextureCoordsPx, Vector2 mapVisibleLowerBoundsNorm, Vector2 mapVisibleUpperBoundsNorm, Vector2 mapViewportSizePx, Vector2 mapViewportScreenPosPx)
@@ -337,7 +357,8 @@ public class MapWindow : Window, IDisposable
         {
             if (MapTextureDictMutex.WaitOne(30_000))
             {
-                foreach (var map in ZoneInfoHandler.GetMapInfoFromTerritoryTypeID(territoryTypeID))
+                var mapInfos = ZoneInfoHandler.GetMapInfoFromTerritoryTypeID(territoryTypeID);
+                foreach (var map in mapInfos)
                 {
                     try
                     {
@@ -345,12 +366,19 @@ public class MapWindow : Window, IDisposable
                         var parchmentTexFile = Plugin.Data.GetFile<Lumina.Data.Files.TexFile>(map.GetMapParchmentImageFilePath());
 
                         if (texFile == null)
+                        {
+                            MapTextureDict[territoryTypeID].Add(null);
                             continue;
+                        }
 
                         var texData = parchmentTexFile != null ? MapTextureBlend(texFile.GetRgbaImageData(), parchmentTexFile.GetRgbaImageData()) : texFile.GetRgbaImageData();
                         var tex = Plugin.Texture.CreateFromRaw(RawImageSpecification.Rgba32(texFile.Header.Width, texFile.Header.Height), texData);
                         if (tex.Handle.IsNull)
+                        {
+                            tex.Dispose();
+                            MapTextureDict[territoryTypeID].Add(null);
                             continue;
+                        }
 
                         try
                         {
@@ -369,6 +397,10 @@ public class MapWindow : Window, IDisposable
                         break;
                     }
                 }
+
+                // 中途放棄時補 null，維持與 mapInfo 等長。
+                while (MapTextureDict[territoryTypeID].Count < mapInfos.Length)
+                    MapTextureDict[territoryTypeID].Add(null);
 
                 try
                 {

@@ -22,6 +22,7 @@ public class LibraryWindow : Window, IDisposable
     private readonly Plugin Plugin;
 
     private string PresetImportString = "";
+    private string? ImportRejection;
     public int SelectedPreset { get; private set; } = -1;
     private uint GameSlotDropdownSelection = 1;
     private bool FieldMarkerAddonWasOpen { get; set; }
@@ -89,7 +90,7 @@ public class LibraryWindow : Window, IDisposable
 
     public override void OnOpen()
     {
-        if (Plugin.Configuration.AlwaysShowInfoPane || SelectedPreset > 0)
+        if (Plugin.Configuration.AlwaysShowInfoPane || SelectedPreset >= 0)
             Plugin.InfoPaneWindow.IsOpen = true;
     }
 
@@ -113,21 +114,20 @@ public class LibraryWindow : Window, IDisposable
 
         var saveCurrentWaymarksButtonText = Language.ButtonSaveCurrentWaymarks;
         ImGui.SameLine(ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(saveCurrentWaymarksButtonText).X - ImGui.GetStyle().FramePadding.X * 2 + ImGui.GetStyle().WindowPadding.X);
-        if (ImGui.Button(saveCurrentWaymarksButtonText))
+        var gameFunctionsAvailable = MemoryHandler.GameFunctionsAvailable;
+        using (ImRaii.Disabled(!gameFunctionsAvailable))
         {
-            FieldMarkerPreset currentWaymarks = new();
-            if (MemoryHandler.GetCurrentWaymarksAsPresetData(ref currentWaymarks))
-                if (Plugin.Configuration.PresetLibrary.ImportPreset(currentWaymarks) >= 0)
-                    Plugin.Configuration.Save();
+            if (ImGui.Button(saveCurrentWaymarksButtonText))
+            {
+                FieldMarkerPreset currentWaymarks = new();
+                if (MemoryHandler.GetCurrentWaymarksAsPresetData(ref currentWaymarks))
+                    if (Plugin.Configuration.PresetLibrary.ImportPreset(currentWaymarks) >= 0)
+                        Plugin.Configuration.Save();
+            }
         }
-        else
-        {
-            using var _ = ImRaii.PushColor(ImGuiCol.Button, style.Colors[(int)ImGuiCol.Button] * 0.5f)
-                                .Push(ImGuiCol.ButtonHovered, style.Colors[(int)ImGuiCol.Button])
-                                .Push(ImGuiCol.ButtonActive, style.Colors[(int)ImGuiCol.Button])
-                                .Push(ImGuiCol.Text, style.Colors[(int)ImGuiCol.TextDisabled]);
-            ImGui.Button(saveCurrentWaymarksButtonText);
-        }
+
+        if (!gameFunctionsAvailable && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            ImGui.SetTooltip(Language.GameFunctionUnavailable);
 
         // The string to use for filtering the list of zones
         var zoneFilterString = "";
@@ -278,8 +278,7 @@ public class LibraryWindow : Window, IDisposable
                 //	Place preset when its entry in the library window is double clicked.
                 if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
                 {
-                    var preset = Plugin.Configuration.PresetLibrary.Presets[indices[i]].GetAsGamePreset();
-                    MemoryHandler.PlacePreset(preset);
+                    MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[indices[i]]);
                 }
             }
 
@@ -386,8 +385,7 @@ public class LibraryWindow : Window, IDisposable
                     //	Place preset when its entry in the library window is double clicked.
                     if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
                     {
-                        var preset = Plugin.Configuration.PresetLibrary.Presets[i].GetAsGamePreset();
-                        MemoryHandler.PlacePreset(preset);
+                        MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[i]);
                     }
                 }
 
@@ -562,7 +560,12 @@ public class LibraryWindow : Window, IDisposable
                 PresetImportString = "";
                 Plugin.Configuration.Save();
             }
+
+            ImportRejection = Plugin.Configuration.PresetLibrary.LastImportRejection;
         }
+
+        if (ImportRejection != null)
+            ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), ImportRejection);
 
         if (ImGui.Button(Language.MainWindowTextImportfromGameSlotLabel))
         {
@@ -695,7 +698,6 @@ public class LibraryWindow : Window, IDisposable
 
     private bool IsZoneFilteredBySearch(string zoneFilterString, ZoneInfo zoneInfo)
     {
-        var matchingZones = LibraryWindowZoneSearcher.GetMatchingZones(zoneFilterString);
-        return zoneFilterString.Length == 0 || matchingZones.Any(id => id == zoneInfo.ContentFinderConditionID);
+        return zoneFilterString.Length == 0 || LibraryWindowZoneSearcher.Matches(zoneFilterString, zoneInfo.ContentFinderConditionID);
     }
 }

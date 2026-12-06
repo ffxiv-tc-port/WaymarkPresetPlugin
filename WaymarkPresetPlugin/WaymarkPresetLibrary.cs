@@ -41,7 +41,8 @@ public sealed class WaymarkPresetLibrary
     {
         try
         {
-            var importedPreset = JsonConvert.DeserializeObject<WaymarkPreset>(importStr);
+            // 外部字串：明確關掉型別名稱處理，不吃程序全域的 JsonConvert.DefaultSettings（Newtonsoft 是 Dalamud 內所有插件共用的）。
+            var importedPreset = JsonConvert.DeserializeObject<WaymarkPreset>(importStr, ImportSerializerSettings);
             if (importedPreset != null)
                 return ImportPreset_Common(importedPreset);
 
@@ -55,8 +56,21 @@ public sealed class WaymarkPresetLibrary
         return -1;
     }
 
+    private static readonly JsonSerializerSettings ImportSerializerSettings = new() { TypeNameHandling = TypeNameHandling.None };
+
+    /// <summary>最近一次匯入被拒的原因（給介面顯示）；成功匯入時清掉。</summary>
+    internal string? LastImportRejection { get; private set; }
+
     private int ImportPreset_Common(WaymarkPreset preset)
     {
+        if (!preset.HasPlausibleCoordinates(ZoneInfoHandler.MaxPlausibleCoordinate))
+        {
+            LastImportRejection = Language.ImportErrorBadCoordinates;
+            Plugin.Log.Warning($"Rejected preset import \"{preset.Name}\": coordinates are not finite or exceed {ZoneInfoHandler.MaxPlausibleCoordinate}.");
+            return -1;
+        }
+
+        LastImportRejection = null;
         Presets.Add(preset);
         if (ZoneSortComparerCustom.ZoneSortOrder.Count != 0 && !ZoneSortComparerCustom.ZoneSortOrder.Contains(preset.MapID))
             AddOrChangeCustomSortEntry(preset.MapID);

@@ -16,13 +16,24 @@ public class ZoneSearcher
 
     public ushort[] GetMatchingZones(string searchString)
     {
+        RefreshIfChanged(searchString);
+        return FoundZones.ToArray();
+    }
+
+    /// <summary>同 <see cref="GetMatchingZones"/> 但不複製整份清單（每個區域標題每幀都會問一次）。</summary>
+    public bool Matches(string searchString, ushort contentFinderConditionId)
+    {
+        RefreshIfChanged(searchString);
+        return FoundZones.Contains(contentFinderConditionId);
+    }
+
+    private void RefreshIfChanged(string searchString)
+    {
         if (!searchString.Trim().Equals(LastSearchString, StringComparison.OrdinalIgnoreCase))
         {
             LastSearchString = searchString.Trim().ToLower();
             RebuildFoundZonesList();
         }
-
-        return FoundZones.ToArray();
     }
 
     private void RebuildFoundZonesList()

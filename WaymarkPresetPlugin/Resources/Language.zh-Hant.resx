@@ -417,7 +417,7 @@
         <value>自動從預設庫載入預設。</value>
     </data>
     <data name="HelpAutoloadpresetsfromLibrary" xml:space="preserve">
-        <value>進入某區域時，自動載入該區域在預設庫中的前五個預設。此操作會在沒有警告的情況下覆蓋遊戲的存檔位，因此請務必先確認已保存所有想保留的資料，再開啟此選項。建議搭配下方的自動匯入選項一併使用，以降低不慎遺失預設的風險。</value>
+        <value>進入某區域時，自動把預設庫中該區域的預設依序填入遊戲的全部 30 個存檔位，其餘存檔位會被清空。此操作會在沒有警告的情況下覆蓋遊戲的存檔位，因此請務必先確認已保存所有想保留的資料，再開啟此選項。建議搭配下方的自動匯入選項一併使用，以降低不慎遺失預設的風險。</value>
     </data>
     <data name="ConfigOptionAutosavePresetstoLibrary" xml:space="preserve">
         <value>自動將預設保存到預設庫。</value>
@@ -505,5 +505,20 @@
     </data>
     <data name="Help" xml:space="preserve">
         <value>說明</value>
+    </data>
+    <data name="PlaceErrorNotAllowedHere" xml:space="preserve">
+        <value>目前無法放置場地標記（戰鬥中、不在允許場地標記預設的副本內，或還在讀取）。</value>
+    </data>
+    <data name="GameFunctionUnavailable" xml:space="preserve">
+        <value>無法使用：遊戲改版後找不到對應的遊戲功能。</value>
+    </data>
+    <data name="PlaceErrorBadCoordinates" xml:space="preserve">
+        <value>預設「{0}」的座標不合理（不是數字，或遠超出任何地圖範圍），所以沒有放置。</value>
+    </data>
+    <data name="ImportErrorBadCoordinates" xml:space="preserve">
+        <value>這個預設的座標不合理（不是數字，或遠超出任何地圖範圍），沒有匯入。</value>
+    </data>
+    <data name="TextCommandResponseExportErrorUnknownZone" xml:space="preserve">
+        <value>預設 {0} 的副本不支援場地標記預設，沒有寫入遊戲存檔位。</value>
     </data>
 </root>

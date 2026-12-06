@@ -6,6 +6,8 @@ using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using FFXIVClientStructs.Interop;
+using Dalamud.Utility;
+using WaymarkPresetPlugin.Resources;
 
 namespace WaymarkPresetPlugin;
 
@@ -40,21 +42,50 @@ public static class MemoryHandler
 		return true;
 	}
 
+	public enum PlaceResult { Placed, NotAllowedHere, Unavailable, BadCoordinates }
+
+	// CS 的 Instance()／成員函式在位址為 0 時會擲例外；放置與「儲存目前標記」呼叫前先看這裡，失敗就停用而不是讓視窗進錯誤面板。
+	internal static bool GameFunctionsAvailable =>
+		MarkingController.Addresses.Instance.Value != 0 &&
+		MarkingController.Addresses.PlacePreset.Value != 0 &&
+		EventFramework.Addresses.GetCurrentContentType.Value != 0;
+
 	private static bool IsSafeToDirectPlacePreset()
 	{
 		var currentContentLinkType = (byte) EventFramework.GetCurrentContentType();
 		return Plugin.Objects.LocalPlayer != null && !Plugin.Condition[ConditionFlag.InCombat] && currentContentLinkType is > 0 and < 4;
 	}
 
-	public static void PlacePreset(FieldMarkerPreset preset)
+	/// <summary>所有放置路徑的唯一入口：位址、座標、遊戲狀態都過了才送出。</summary>
+	public static PlaceResult PlacePreset(WaymarkPreset preset)
 	{
-		DirectPlacePreset(preset);
+		if (!GameFunctionsAvailable)
+			return PlaceResult.Unavailable;
+		if (!preset.HasPlausibleCoordinates(ZoneInfoHandler.MaxPlausibleCoordinate))
+			return PlaceResult.BadCoordinates;
+		return DirectPlacePreset(preset.GetAsGamePreset()) ? PlaceResult.Placed : PlaceResult.NotAllowedHere;
 	}
 
-    private static unsafe void DirectPlacePreset(FieldMarkerPreset preset)
+	/// <summary>給介面路徑用：放不出去時在聊天欄說明原因。</summary>
+	public static void PlacePresetFromUi(WaymarkPreset preset)
+	{
+		var message = DescribeFailure(PlacePreset(preset), preset);
+		if (message != null)
+			Plugin.ChatGui.Print(message);
+	}
+
+	public static string? DescribeFailure(PlaceResult result, WaymarkPreset preset) => result switch
+	{
+		PlaceResult.NotAllowedHere => Language.PlaceErrorNotAllowedHere,
+		PlaceResult.Unavailable => Language.GameFunctionUnavailable,
+		PlaceResult.BadCoordinates => Language.PlaceErrorBadCoordinates.Format(preset.Name),
+		_ => null,
+	};
+
+    private static unsafe bool DirectPlacePreset(FieldMarkerPreset preset)
     {
         if (!IsSafeToDirectPlacePreset())
-            return;
+            return false;
 
         var bitArray = new BitArray(new[] {preset.ActiveMarkers});
 
@@ -68,10 +99,14 @@ public static class MemoryHandler
         }
 
         MarkingController.Instance()->PlacePreset(&placementStruct);
+        return true;
     }
 
 	public static unsafe bool GetCurrentWaymarksAsPresetData(ref FieldMarkerPreset rPresetData)
 	{
+		if (!GameFunctionsAvailable)
+			return false;
+
 		var currentContentLinkType = (byte) EventFramework.GetCurrentContentType();
 		if(currentContentLinkType is >= 0 and < 4)	//	Same as the game check, but let it do overworld maps too.
 		{

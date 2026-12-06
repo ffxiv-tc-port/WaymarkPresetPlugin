@@ -220,6 +220,8 @@ public partial class ConfigWindow
             }
 
             var newPresetIndex = Plugin.Configuration.PresetLibrary.ImportPreset(newPreset);
+            if (newPresetIndex >= 0)
+                Plugin.Configuration.Save();
             if (!Plugin.EditorWindow.EditingPreset && newPresetIndex >= 0 && newPresetIndex < Plugin.Configuration.PresetLibrary.Presets.Count)
                 Plugin.LibraryWindow.TrySetSelectedPreset(newPresetIndex);
         }

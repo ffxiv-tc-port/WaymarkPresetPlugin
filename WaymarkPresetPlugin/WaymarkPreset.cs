@@ -153,6 +153,25 @@ public class WaymarkPreset : IEquatable<WaymarkPreset>
         return newPreset;
     }
 
+    /// <summary>啟用中的標記座標都是有限值且絕對值不超過 <paramref name="maxAbs"/>（未啟用的標記轉成遊戲格式時歸零，不檢查）。</summary>
+    public bool HasPlausibleCoordinates(float maxAbs)
+    {
+        for (var i = 0; i < 8; ++i)
+        {
+            var w = this[i];
+            if (w == null)
+                return false;
+            if (!w.Active)
+                continue;
+            if (!IsPlausible(w.X, maxAbs) || !IsPlausible(w.Y, maxAbs) || !IsPlausible(w.Z, maxAbs))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsPlausible(float v, float maxAbs) => float.IsFinite(v) && Math.Abs(v) <= maxAbs;
+
     public FieldMarkerPreset GetAsGamePreset()
     {
         var bitArray = new BitField8();

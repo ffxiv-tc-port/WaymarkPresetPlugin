@@ -35,7 +35,7 @@
         <value>Places the preset with the specified name (if possible).  Quotes MUST be used around the name.  May also specify preset index without quotes instead.  Usage: "{0} &lt;name&gt;|&lt;index&gt;".  Name must match exactly (besides case).  Index can be any valid libary preset number.</value>
     </data>
     <data name="TextCommandResponseHelpImport" xml:space="preserve">
-        <value>Copies one of the game's five preset slots to the library.  Usage: "{0} slot".  The slot number can be any valid game slot.  Command-line import of a formatted preset string is not supported due to length restrictions in the game's chat box.</value>
+        <value>Copies one of the game's preset slots to the library.  Usage: "{0} slot".  The slot number can be any valid game slot.  Command-line import of a formatted preset string is not supported due to length restrictions in the game's chat box.</value>
     </data>
     <data name="TextCommandResponseHelpExport" xml:space="preserve">
         <value>Copies a preset from the library to the specified game slot *or* copies a preset to the clipboard, depending on flags and parameters.  Usage: "{0} [{1}] [{2}] slot|index [slot]".  The slot number can be any valid game slot, and index can be any valid library preset number.  Use of the {3} flag specifies that the first number is a game slot, not a library index.  Use of the {4} flag includes the last-modified time in the clipboard export.</value>
@@ -425,7 +425,7 @@
         <value>Autoload presets from library.</value>
     </data>
     <data name="HelpAutoloadpresetsfromLibrary" xml:space="preserve">
-        <value>Automatically loads the first five presets that exist in the library for a zone when you load into it.  THIS WILL OVERWRITE THE GAME'S SLOTS WITHOUT WARNING, so please do not turn this on until you are certain that you have saved any data that you want to keep.  Consider using this with the auto-import option below to reduce the risk of inadvertent preset loss.</value>
+        <value>When you load into a zone, automatically fills all of the game's preset slots, in order, with that zone's presets from the library; any remaining slots are cleared.  THIS WILL OVERWRITE THE GAME'S SLOTS WITHOUT WARNING, so please do not turn this on until you are certain that you have saved any data that you want to keep.  Consider using this with the auto-import option below to reduce the risk of inadvertent preset loss.</value>
     </data>
     <data name="ConfigOptionAutosavePresetstoLibrary" xml:space="preserve">
         <value>Autosave presets to library.</value>
@@ -513,5 +513,20 @@
     </data>
     <data name="Help" xml:space="preserve">
         <value>Help</value>
+    </data>
+    <data name="PlaceErrorNotAllowedHere" xml:space="preserve">
+        <value>Waymarks can't be placed right now (in combat, not in a duty that allows waymark presets, or still loading).</value>
+    </data>
+    <data name="GameFunctionUnavailable" xml:space="preserve">
+        <value>Unavailable: the game function could not be found after a game update.</value>
+    </data>
+    <data name="PlaceErrorBadCoordinates" xml:space="preserve">
+        <value>Preset "{0}" has invalid coordinates (not a number, or far outside any map), so it was not placed.</value>
+    </data>
+    <data name="ImportErrorBadCoordinates" xml:space="preserve">
+        <value>The preset has invalid coordinates (not a number, or far outside any map) and was not imported.</value>
+    </data>
+    <data name="TextCommandResponseExportErrorUnknownZone" xml:space="preserve">
+        <value>Preset {0} is not for a duty that supports waymark presets, so it was not written to a game slot.</value>
     </data>
 </root>

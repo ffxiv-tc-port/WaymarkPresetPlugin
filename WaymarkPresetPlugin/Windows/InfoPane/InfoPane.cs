@@ -68,8 +68,15 @@ public class InfoPaneWindow : Window, IDisposable
             var rightAlignPos = WindowSize.X;
             var placeButtonText = Language.ButtonPlace;
             ImGui.SameLine(rightAlignPos - ImGui.CalcTextSize(placeButtonText).X - style.WindowPadding.X - style.FramePadding.X * 2);
-            if (ImGui.Button(placeButtonText))
-                MemoryHandler.PlacePreset(Plugin.Configuration.PresetLibrary.Presets[Plugin.LibraryWindow.SelectedPreset].GetAsGamePreset());
+            var gameFunctionsAvailable = MemoryHandler.GameFunctionsAvailable;
+            using (ImRaii.Disabled(!gameFunctionsAvailable))
+            {
+                if (ImGui.Button(placeButtonText))
+                    MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[Plugin.LibraryWindow.SelectedPreset]);
+            }
+
+            if (!gameFunctionsAvailable && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                ImGui.SetTooltip(Language.GameFunctionUnavailable);
 
             ImGui.TextUnformatted(Language.InfoPaneTextPresetInfoLabel);
             var mapViewButtonText = Language.ButtonMapView;

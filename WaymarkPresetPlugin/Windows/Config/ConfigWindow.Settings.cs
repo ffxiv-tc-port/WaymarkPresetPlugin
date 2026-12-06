@@ -21,34 +21,48 @@ public partial class ConfigWindow
             return;
         }
 
-        ImGui.Checkbox(Language.ConfigOptionAlwaysShowInfoPane, ref Plugin.Configuration.mAlwaysShowInfoPane);
-        ImGui.Checkbox(Language.ConfigOptionClickingPresetUnselects, ref Plugin.Configuration.mAllowUnselectPreset);
-        ImGui.Checkbox(Language.ConfigOptionCategorizePresetsbyZone, ref Plugin.Configuration.mSortPresetsByZone);
-        ImGui.Checkbox(Language.ConfigOptionOpenandClosewithGameWindow, ref Plugin.Configuration.mOpenAndCloseWithFieldMarkerAddon);
-        ImGui.Checkbox(Language.ConfigOptionAttachtoGameWindow, ref Plugin.Configuration.mAttachLibraryToFieldMarkerAddon);
-        ImGui.Checkbox(Language.ConfigOptionShowIDinZoneNames, ref Plugin.Configuration.mShowIDNumberNextToZoneNames);
+        if (ImGui.Checkbox(Language.ConfigOptionAlwaysShowInfoPane, ref Plugin.Configuration.mAlwaysShowInfoPane))
+            Plugin.Configuration.Save();
+        if (ImGui.Checkbox(Language.ConfigOptionClickingPresetUnselects, ref Plugin.Configuration.mAllowUnselectPreset))
+            Plugin.Configuration.Save();
+        if (ImGui.Checkbox(Language.ConfigOptionCategorizePresetsbyZone, ref Plugin.Configuration.mSortPresetsByZone))
+            Plugin.Configuration.Save();
+        if (ImGui.Checkbox(Language.ConfigOptionOpenandClosewithGameWindow, ref Plugin.Configuration.mOpenAndCloseWithFieldMarkerAddon))
+            Plugin.Configuration.Save();
+        if (ImGui.Checkbox(Language.ConfigOptionAttachtoGameWindow, ref Plugin.Configuration.mAttachLibraryToFieldMarkerAddon))
+            Plugin.Configuration.Save();
+        if (ImGui.Checkbox(Language.ConfigOptionShowIDinZoneNames, ref Plugin.Configuration.mShowIDNumberNextToZoneNames))
+            Plugin.Configuration.Save();
         ImGuiComponents.HelpMarker(Language.HelpShowIDinZoneNames);
 
-        ImGui.Checkbox(Language.ConfigOptionShowPresetIndices, ref Plugin.Configuration.mShowLibraryIndexInPresetList);
+        if (ImGui.Checkbox(Language.ConfigOptionShowPresetIndices, ref Plugin.Configuration.mShowLibraryIndexInPresetList))
+            Plugin.Configuration.Save();
         ImGuiComponents.HelpMarker(Language.HelpShowPresetIndices);
 
-        ImGui.Checkbox(Language.ConfigOptionAllowPresetDragandDrop, ref Plugin.Configuration.mAllowPresetDragAndDropOrdering);
-        ImGui.Checkbox(Language.ConfigOptionAllowZoneDragandDrop, ref Plugin.Configuration.mAllowZoneDragAndDropOrdering);
+        if (ImGui.Checkbox(Language.ConfigOptionAllowPresetDragandDrop, ref Plugin.Configuration.mAllowPresetDragAndDropOrdering))
+            Plugin.Configuration.Save();
+        if (ImGui.Checkbox(Language.ConfigOptionAllowZoneDragandDrop, ref Plugin.Configuration.mAllowZoneDragAndDropOrdering))
+            Plugin.Configuration.Save();
         ImGuiComponents.HelpMarker(Language.HelpAllowZoneDragandDrop);
 
-        ImGui.Checkbox(Language.ConfigOptionSortZonesDescending, ref Plugin.Configuration.mSortZonesDescending);
+        if (ImGui.Checkbox(Language.ConfigOptionSortZonesDescending, ref Plugin.Configuration.mSortZonesDescending))
+            Plugin.Configuration.Save();
         ImGuiComponents.HelpMarker(Language.HelpSortZonesDescending);
 
-        ImGui.Checkbox(Language.ConfigOptionShowLibraryZoneFilterSearchBox, ref Plugin.Configuration.mShowLibraryZoneFilterBox);
+        if (ImGui.Checkbox(Language.ConfigOptionShowLibraryZoneFilterSearchBox, ref Plugin.Configuration.mShowLibraryZoneFilterBox))
+            Plugin.Configuration.Save();
         ImGuiComponents.HelpMarker(Language.HelpShowLibraryZoneFilterSearchBox);
 
-        ImGui.Checkbox(Language.ConfigOptionAutoloadPresetsfromLibarary, ref Plugin.Configuration.mAutoPopulatePresetsOnEnterInstance);
+        if (ImGui.Checkbox(Language.ConfigOptionAutoloadPresetsfromLibarary, ref Plugin.Configuration.mAutoPopulatePresetsOnEnterInstance))
+            Plugin.Configuration.Save();
         ImGuiComponents.HelpMarker(Language.HelpAutoloadpresetsfromLibrary);
 
-        ImGui.Checkbox(Language.ConfigOptionAutosavePresetstoLibrary, ref Plugin.Configuration.mAutoSavePresetsOnInstanceLeave);
+        if (ImGui.Checkbox(Language.ConfigOptionAutosavePresetstoLibrary, ref Plugin.Configuration.mAutoSavePresetsOnInstanceLeave))
+            Plugin.Configuration.Save();
         ImGuiComponents.HelpMarker(Language.HelpAutosavePresetstoLibrary);
 
-        ImGui.Checkbox(Language.ConfigOptionSuppressTextCommandResponses.Format(Plugin.SubcommandHelp), ref Plugin.Configuration.mSuppressCommandLineResponses);
+        if (ImGui.Checkbox(Language.ConfigOptionSuppressTextCommandResponses.Format(Plugin.SubcommandHelp), ref Plugin.Configuration.mSuppressCommandLineResponses))
+            Plugin.Configuration.Save();
         ImGui.Spacing();
         if (ImGui.Button(Language.ButtonClearAllMapViewData))
             WantToDeleteMapViewData = true;

@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
@@ -20,11 +21,19 @@ public static class ZoneInfoHandler
         761  // Delubrum Reginae (Savage)
     ];
 
+    /// <summary>
+    /// 匯入與放置時座標絕對值的寬鬆上限：取所有地圖畫得到的最大世界座標再乘 2。
+    /// Map 表讀不到任何列時是 float.MaxValue（只剩「有限值」檢查）。
+    /// </summary>
+    public static float MaxPlausibleCoordinate { get; private set; } = float.MaxValue;
+
     public static void Init()
     {
         //	Clean out anything that we had before.
         ZoneInfoDict.Clear();
         TerritoryTypeIDToContentFinderIDDict.Clear();
+        MapInfoDict.Clear();
+        var skippedRows = 0;
 
         //	Populate the zero entries ahead of time since there may be a many to one relationship with some zero IDs.
         ZoneInfoDict[0] = ZoneInfo.Unknown;
@@ -47,11 +56,18 @@ public static class ZoneInfoHandler
 
             if (!ZoneInfoDict.ContainsKey((ushort) zone.ContentFinderCondition.RowId))
             {
+                // 改版後引用斷掉的列只略過該副本，不讓建構子擲例外。
+                if (zone.PlaceName.ValueNullable is not { } placeName || zone.Map.ValueNullable is not { } zoneMap)
+                {
+                    ++skippedRows;
+                    continue;
+                }
+
                 var dutyName = Utils.ToStr(contentRow.Name).Trim();
                 if (dutyName.Length > 0)
                     dutyName = dutyName.First().ToString().ToUpper() + dutyName[1..];
 
-                ZoneInfoDict.Add((ushort) zone.ContentFinderCondition.RowId, new ZoneInfo(dutyName, Utils.ToStr(zone.PlaceName.Value!.Name), zone.RowId, zone.Map.Value!.Id.ExtractText().Split('/')[0], (ushort) zone.ContentFinderCondition.RowId, contentRow.Content.RowId));
+                ZoneInfoDict.Add((ushort) zone.ContentFinderCondition.RowId, new ZoneInfo(dutyName, Utils.ToStr(placeName.Name), zone.RowId, zoneMap.Id.ExtractText().Split('/')[0], (ushort) zone.ContentFinderCondition.RowId, contentRow.Content.RowId));
             }
 
             TerritoryTypeIDToContentFinderIDDict.TryAdd(zone.RowId, (ushort) zone.ContentFinderCondition.RowId);
@@ -60,6 +76,7 @@ public static class ZoneInfoHandler
         //	Now get all the map info for each territory.  We're doing it this way rather than solely taking the map column
         //	from the TerritoryType sheet. It's easier to handle when a territory has multiple maps this way, rather than
         //	testing each map name for something other than a "/00" and then incrementing until we find where the maps stop existing.
+        var maxMapExtent = 0f;
         foreach (var map in Sheets.MapSheet)
         {
             var mapZoneKey = map.Id.ExtractText().Split('/')[0];
@@ -67,8 +84,18 @@ public static class ZoneInfoHandler
             if (!MapInfoDict.ContainsKey(mapZoneKey))
                 MapInfoDict.Add(mapZoneKey, []);
 
-            MapInfoDict[mapZoneKey].Add(new MapInfo(map.Id.ExtractText(), map.SizeFactor, map.OffsetX, map.OffsetY, map.PlaceNameSub.Value.Name.ExtractText()));
+            var placeNameSub = map.PlaceNameSub.ValueNullable is { } sub ? sub.Name.ExtractText() : "";
+            MapInfoDict[mapZoneKey].Add(new MapInfo(map.Id.ExtractText(), map.SizeFactor, map.OffsetX, map.OffsetY, placeNameSub));
+
+            // 地圖貼圖 2048 px，中心 1024；世界座標＝(px - 1024) * 100 / SizeFactor - Offset。
+            if (map.SizeFactor > 0)
+                maxMapExtent = Math.Max(maxMapExtent, 102400f / map.SizeFactor + Math.Max(Math.Abs((float)map.OffsetX), Math.Abs((float)map.OffsetY)));
         }
+
+        MaxPlausibleCoordinate = maxMapExtent > 0 ? maxMapExtent * 2f : float.MaxValue;
+
+        if (skippedRows > 0)
+            Plugin.Log.Warning($"ZoneInfoHandler: skipped {skippedRows} TerritoryType rows whose PlaceName or Map reference could not be resolved.");
     }
 
     public static bool IsKnownContentFinderID(ushort id)

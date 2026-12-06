@@ -76,6 +76,9 @@ public class Plugin : IDalamudPlugin
 
         ZoneInfoHandler.Init();
 
+        // TerritoryType 是 Dalamud 快取的欄位，非框架執行緒讀也安全；不初始化的話，在副本內載入後第一次離開不會自動存。
+        CurrentTerritoryTypeID = ClientState.TerritoryType;
+
         //	UI Initialization
         ConfigWindow = new ConfigWindow(this);
         EditorWindow = new EditorWindow(this);
@@ -99,9 +102,6 @@ public class Plugin : IDalamudPlugin
         PluginInterface.LanguageChanged += LanguageChanged;
         ClientState.TerritoryChanged += OnTerritoryChanged;
 
-        //	IPC
-        IpcProvider.RegisterIPC(this);
-
         //	Load waymark icons.
         WaymarkIconTextures[0] ??= Texture.GetFromGameIcon(61241).RentAsync().Result; //A
         WaymarkIconTextures[1] ??= Texture.GetFromGameIcon(61242).RentAsync().Result; //B
@@ -111,6 +111,9 @@ public class Plugin : IDalamudPlugin
         WaymarkIconTextures[5] ??= Texture.GetFromGameIcon(61245).RentAsync().Result; //2
         WaymarkIconTextures[6] ??= Texture.GetFromGameIcon(61246).RentAsync().Result; //3
         WaymarkIconTextures[7] ??= Texture.GetFromGameIcon(61248).RentAsync().Result; //4
+
+        //	IPC：放在建構子最後，之前任何一步擲例外都不會留下指向半建好實例的端點。
+        IpcProvider.RegisterIPC(this);
     }
 
     //	Cleanup
@@ -238,7 +241,7 @@ public class Plugin : IDalamudPlugin
 
     private string ProcessTextCommand_SlotInfo(string args)
     {
-        if (args.Length == 1 && uint.TryParse(args, out var gameSlotToCopy) && gameSlotToCopy >= 1 && gameSlotToCopy <= MemoryHandler.MaxPresetSlotNum)
+        if (uint.TryParse(args.Trim(), out var gameSlotToCopy) && gameSlotToCopy >= 1 && gameSlotToCopy <= MemoryHandler.MaxPresetSlotNum)
         {
             try
             {
@@ -260,24 +263,35 @@ public class Plugin : IDalamudPlugin
         //	The index we will want to try to place once we find it.
         int libraryIndex;
 
+        var trimmedArgs = args.Trim();
+        if (trimmedArgs.Length == 0)
+            return Language.TextCommandResponseHelpPlace.Format($"{TextCommandName} {SubcommandPlace}");
+
         //	If argument is in quotes, search for the preset by name.
         //	Otherwise, search by index.
-        if (args.Trim().First() == '"' && args.Trim().Last() == '"')
+        if (trimmedArgs.Length >= 2 && trimmedArgs[0] == '"' && trimmedArgs[^1] == '"')
         {
-            var presetName = args.Trim()[1..^1];
+            var presetName = trimmedArgs[1..^1];
             libraryIndex = Configuration.PresetLibrary.Presets.FindIndex((p) => p.Name.Equals(presetName, StringComparison.OrdinalIgnoreCase));
 
             if (libraryIndex < 0 || libraryIndex >= Configuration.PresetLibrary.Presets.Count)
                 return Language.TextCommandResponsePlaceError1.Format(presetName);
         }
-        else if (!int.TryParse(args.Trim(), out libraryIndex))
+        else if (!int.TryParse(trimmedArgs, out libraryIndex))
         {
             return Language.TextCommandResponsePlaceError2.Format(args);
         }
 
         //	Try to do the actual placement.
         if (libraryIndex >= 0 && libraryIndex < Configuration.PresetLibrary.Presets.Count)
-            return InternalCommand_PlacePresetByIndex(libraryIndex, false) ? "" : Language.TextCommandResponsePlaceError3.Format(libraryIndex);
+        {
+            var result = PlacePresetByIndex(libraryIndex, false);
+            if (result == MemoryHandler.PlaceResult.Placed)
+                return "";
+            if (result is { } failed && MemoryHandler.DescribeFailure(failed, Configuration.PresetLibrary.Presets[libraryIndex]) is { } reason)
+                return reason;
+            return Language.TextCommandResponsePlaceError3.Format(libraryIndex);
+        }
 
         return Language.TextCommandResponsePlaceError4.Format(libraryIndex);
 
@@ -285,7 +299,7 @@ public class Plugin : IDalamudPlugin
 
     private string ProcessTextCommand_Import(string args)
     {
-        if (args.Length != 1 || !uint.TryParse(args, out var gameSlotToCopy) || gameSlotToCopy < 1 || gameSlotToCopy > MemoryHandler.MaxPresetSlotNum)
+        if (!uint.TryParse(args.Trim(), out var gameSlotToCopy) || gameSlotToCopy < 1 || gameSlotToCopy > MemoryHandler.MaxPresetSlotNum)
             return Language.TextCommandResponseImportError3.Format(args);
 
         try
@@ -359,7 +373,13 @@ public class Plugin : IDalamudPlugin
                 }
 
                 if (exportTargetIndex >= 1 && exportTargetIndex <= MemoryHandler.MaxPresetSlotNum)
+                {
+                    // 和資訊面板寫遊戲格同一道守衛：副本編號未知的預設不寫進遊戲格。
+                    if (!ZoneInfoHandler.IsKnownContentFinderID(presetToExport.MapID))
+                        return Language.TextCommandResponseExportErrorUnknownZone.Format(indexToExport);
+
                     return MemoryHandler.WriteSlot(exportTargetIndex, presetToExport.GetAsGamePreset()) ? Language.TextCommandResponseExportSuccess2.Format(exportTargetIndex) : Language.TextCommandResponseExportError6.Format(exportTargetIndex);
+                }
 
                 return Language.TextCommandResponseExportError7.Format(exportTargetIndex);
             }
@@ -415,21 +435,25 @@ public class Plugin : IDalamudPlugin
         return InternalCommand_GetPresetsForTerritoryType(ClientState.TerritoryType);
     }
 
+    /// <summary>true＝真的送出了放置；條件不符（戰鬥中、不在支援的副本、座標不合理、位址解不出）回 false。</summary>
     internal bool InternalCommand_PlacePresetByIndex(int index, bool requireZoneMatch = true)
+        => PlacePresetByIndex(index, requireZoneMatch) == MemoryHandler.PlaceResult.Placed;
+
+    /// <summary>null＝索引無效、副本不符或發生例外。</summary>
+    private MemoryHandler.PlaceResult? PlacePresetByIndex(int index, bool requireZoneMatch)
     {
-        if (index < 0 || index >= Configuration.PresetLibrary.Presets.Count) return false;
+        if (index < 0 || index >= Configuration.PresetLibrary.Presets.Count) return null;
         if (requireZoneMatch && Configuration.PresetLibrary.Presets[index].MapID !=
-            ZoneInfoHandler.GetContentFinderIDFromTerritoryTypeID(ClientState.TerritoryType)) return false;
+            ZoneInfoHandler.GetContentFinderIDFromTerritoryTypeID(ClientState.TerritoryType)) return null;
 
         try
         {
-            MemoryHandler.PlacePreset(Configuration.PresetLibrary.Presets[index].GetAsGamePreset());
-            return true;
+            return MemoryHandler.PlacePreset(Configuration.PresetLibrary.Presets[index]);
         }
         catch (Exception ex)
         {
             Log.Error(ex, $"An unknown error occured while attempting to place preset {index}");
-            return false;
+            return null;
         }
     }
 

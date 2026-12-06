@@ -18,6 +18,7 @@ internal static class IpcProvider
     private static ICallGateProvider<string, uint, bool> CallGatePlacePresetByNameAndTerritoryType;
     private static ICallGateProvider<string, ushort, bool> CallGatePlacePresetByNameAndContentFinderCondition;
 
+    //	冷卻只在真的送出放置時才開始計時：條件不符而沒放的呼叫回 false、不吃冷卻。
     //	Just in case someone fucks up calling our placement IPC; I don't want someone else making me try to place waymarks 60 times a second and getting people banned.
     private static DateTimeOffset TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
     private static readonly TimeSpan IPCPresetPlacementCooldown = new(0, 0, 3);
@@ -124,8 +125,11 @@ internal static class IpcProvider
             if (DateTimeOffset.UtcNow - TimeOfLastPresetPlacement < IPCPresetPlacementCooldown)
                 return false;
 
-            TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
-            return Plugin.InternalCommand_PlacePresetByIndex(index);
+            var placed = Plugin.InternalCommand_PlacePresetByIndex(index);
+            if (placed)
+                TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
+
+            return placed;
         }, false);
     }
 
@@ -139,8 +143,11 @@ internal static class IpcProvider
             if (DateTimeOffset.UtcNow - TimeOfLastPresetPlacement < IPCPresetPlacementCooldown)
                 return false;
 
-            TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
-            return Plugin.InternalCommand_PlacePresetByName(presetName);
+            var placed = Plugin.InternalCommand_PlacePresetByName(presetName);
+            if (placed)
+                TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
+
+            return placed;
         }, false);
     }
 
@@ -154,8 +161,11 @@ internal static class IpcProvider
             if (DateTimeOffset.UtcNow - TimeOfLastPresetPlacement < IPCPresetPlacementCooldown)
                 return false;
 
-            TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
-            return Plugin.InternalCommand_PlacePresetByNameAndTerritoryType(presetName, territoryType);
+            var placed = Plugin.InternalCommand_PlacePresetByNameAndTerritoryType(presetName, territoryType);
+            if (placed)
+                TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
+
+            return placed;
         }, false);
     }
 
@@ -169,8 +179,11 @@ internal static class IpcProvider
             if (DateTimeOffset.UtcNow - TimeOfLastPresetPlacement < IPCPresetPlacementCooldown)
                 return false;
 
-            TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
-            return Plugin.InternalCommand_PlacePresetByNameAndContentFinderCondition(presetName, contentFinderCondition);
+            var placed = Plugin.InternalCommand_PlacePresetByNameAndContentFinderCondition(presetName, contentFinderCondition);
+            if (placed)
+                TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
+
+            return placed;
         }, false);
     }
 }
