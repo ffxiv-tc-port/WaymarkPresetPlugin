@@ -72,7 +72,7 @@ public class InfoPaneWindow : Window, IDisposable
             using (ImRaii.Disabled(!gameFunctionsAvailable))
             {
                 if (ImGui.Button(placeButtonText))
-                    MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[Plugin.LibraryWindow.SelectedPreset]);
+                    MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[Plugin.LibraryWindow.SelectedPreset], Plugin.Configuration.AllowCrossZonePlacement);
             }
 
             if (!gameFunctionsAvailable && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))

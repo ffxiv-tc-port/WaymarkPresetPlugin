@@ -42,7 +42,7 @@ public static class MemoryHandler
 		return true;
 	}
 
-	public enum PlaceResult { Placed, NotAllowedHere, Unavailable, BadCoordinates }
+	public enum PlaceResult { Placed, NotAllowedHere, Unavailable, BadCoordinates, WrongZone, OutOfZoneBounds }
 
 	// CS 的 Instance()／成員函式在位址為 0 時會擲例外；放置與「儲存目前標記」呼叫前先看這裡，失敗就停用而不是讓視窗進錯誤面板。
 	internal static bool GameFunctionsAvailable =>
@@ -66,10 +66,27 @@ public static class MemoryHandler
 		return DirectPlacePreset(preset.GetAsGamePreset()) ? PlaceResult.Placed : PlaceResult.NotAllowedHere;
 	}
 
-	/// <summary>給介面路徑用：放不出去時在聊天欄說明原因。</summary>
-	public static void PlacePresetFromUi(WaymarkPreset preset)
+	/// <summary>
+	/// 使用者路徑（資訊面板、清單雙擊、文字指令）：預設要屬於目前副本（勾了「允許跨副本放置」才略過），
+	/// 啟用中的標記要落在目前區域的地圖範圍內，才交給 <see cref="PlacePreset"/>。副本編號 0（未知）不算屬於任何副本。
+	/// </summary>
+	public static PlaceResult PlacePresetForUser(WaymarkPreset preset, bool allowCrossZone)
 	{
-		var message = DescribeFailure(PlacePreset(preset), preset);
+		var territory = Plugin.ClientState.TerritoryType;
+		if (!allowCrossZone &&
+		    (preset.MapID == 0 || preset.MapID != ZoneInfoHandler.GetContentFinderIDFromTerritoryTypeID(territory)))
+			return PlaceResult.WrongZone;
+		if (!preset.HasPlausibleCoordinates(ZoneInfoHandler.MaxPlausibleCoordinate))
+			return PlaceResult.BadCoordinates;
+		if (!ZoneInfoHandler.IsWithinZoneMaps(territory, preset))
+			return PlaceResult.OutOfZoneBounds;
+		return PlacePreset(preset);
+	}
+
+	/// <summary>給介面路徑用：放不出去時在聊天欄說明原因。</summary>
+	public static void PlacePresetFromUi(WaymarkPreset preset, bool allowCrossZone)
+	{
+		var message = DescribeFailure(PlacePresetForUser(preset, allowCrossZone), preset);
 		if (message != null)
 			Plugin.ChatGui.Print(message);
 	}
@@ -79,6 +96,8 @@ public static class MemoryHandler
 		PlaceResult.NotAllowedHere => Language.PlaceErrorNotAllowedHere,
 		PlaceResult.Unavailable => Language.GameFunctionUnavailable,
 		PlaceResult.BadCoordinates => Language.PlaceErrorBadCoordinates.Format(preset.Name),
+		PlaceResult.WrongZone => Language.PlaceErrorWrongZone.Format(preset.Name),
+		PlaceResult.OutOfZoneBounds => Language.PlaceErrorOutOfZoneBounds.Format(preset.Name),
 		_ => null,
 	};
 

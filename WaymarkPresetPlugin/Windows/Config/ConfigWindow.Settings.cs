@@ -63,6 +63,9 @@ public partial class ConfigWindow
 
         if (ImGui.Checkbox(Language.ConfigOptionSuppressTextCommandResponses.Format(Plugin.SubcommandHelp), ref Plugin.Configuration.mSuppressCommandLineResponses))
             Plugin.Configuration.Save();
+        if (ImGui.Checkbox(Language.ConfigOptionAllowCrossZonePlacement, ref Plugin.Configuration.mAllowCrossZonePlacement))
+            Plugin.Configuration.Save();
+        ImGuiComponents.HelpMarker(Language.HelpAllowCrossZonePlacement);
         ImGui.Spacing();
         if (ImGui.Button(Language.ButtonClearAllMapViewData))
             WantToDeleteMapViewData = true;

@@ -521,4 +521,16 @@
     <data name="TextCommandResponseExportErrorUnknownZone" xml:space="preserve">
         <value>預設 {0} 的副本不支援場地標記預設，沒有寫入遊戲存檔位。</value>
     </data>
+    <data name="PlaceErrorWrongZone" xml:space="preserve">
+        <value>預設「{0}」不屬於目前所在的副本，沒有放置。要跨副本放置，請在設定勾選「允許跨副本放置預設」。</value>
+    </data>
+    <data name="PlaceErrorOutOfZoneBounds" xml:space="preserve">
+        <value>預設「{0}」有標記落在目前副本的地圖範圍外，沒有放置。</value>
+    </data>
+    <data name="ConfigOptionAllowCrossZonePlacement" xml:space="preserve">
+        <value>允許跨副本放置預設（不建議）。</value>
+    </data>
+    <data name="HelpAllowCrossZonePlacement" xml:space="preserve">
+        <value>預設關閉：資訊面板、在預設庫雙擊預設、文字指令都只會放置屬於目前副本的預設。勾選後也能放置別的副本的預設（例如同一個場地的不同難度）；標記仍須落在目前副本的地圖範圍內。其他插件經由 IPC 放置時一律只放目前副本的預設，不受此選項影響。</value>
+    </data>
 </root>

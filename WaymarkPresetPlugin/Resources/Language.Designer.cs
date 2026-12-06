@@ -1588,5 +1588,41 @@ namespace WaymarkPresetPlugin.Resources {
                 return ResourceManager.GetString("TextCommandResponseExportErrorUnknownZone", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preset &quot;{0}&quot; is not for the duty you are in, so it was not placed.  To place presets from other duties, enable &quot;Allow placing presets from other duties&quot; in the settings..
+        /// </summary>
+        internal static string PlaceErrorWrongZone {
+            get {
+                return ResourceManager.GetString("PlaceErrorWrongZone", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preset &quot;{0}&quot; has waymarks outside the current zone&apos;s map, so it was not placed..
+        /// </summary>
+        internal static string PlaceErrorOutOfZoneBounds {
+            get {
+                return ResourceManager.GetString("PlaceErrorOutOfZoneBounds", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Allow placing presets from other duties (not recommended)..
+        /// </summary>
+        internal static string ConfigOptionAllowCrossZonePlacement {
+            get {
+                return ResourceManager.GetString("ConfigOptionAllowCrossZonePlacement", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Off by default: the info pane, double-clicking a preset in the library, and the place text command only place presets that belong to the duty you are in.  When enabled, they can also place presets from other duties (for example, the same arena at a different difficulty).  Waymarks must still lie within the current zone&apos;s map.  Placement requested by other plugins (IPC) is always limited to the current duty..
+        /// </summary>
+        internal static string HelpAllowCrossZonePlacement {
+            get {
+                return ResourceManager.GetString("HelpAllowCrossZonePlacement", resourceCulture);
+            }
+        }
     }
 }

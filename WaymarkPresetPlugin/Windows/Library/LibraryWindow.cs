@@ -278,7 +278,7 @@ public class LibraryWindow : Window, IDisposable
                 //	Place preset when its entry in the library window is double clicked.
                 if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
                 {
-                    MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[indices[i]]);
+                    MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[indices[i]], Plugin.Configuration.AllowCrossZonePlacement);
                 }
             }
 
@@ -385,7 +385,7 @@ public class LibraryWindow : Window, IDisposable
                     //	Place preset when its entry in the library window is double clicked.
                     if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
                     {
-                        MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[i]);
+                        MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[i], Plugin.Configuration.AllowCrossZonePlacement);
                     }
                 }
 

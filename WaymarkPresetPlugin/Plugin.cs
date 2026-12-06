@@ -285,7 +285,7 @@ public class Plugin : IDalamudPlugin
         //	Try to do the actual placement.
         if (libraryIndex >= 0 && libraryIndex < Configuration.PresetLibrary.Presets.Count)
         {
-            var result = PlacePresetByIndex(libraryIndex, false);
+            var result = PlacePresetByIndexForUser(libraryIndex);
             if (result == MemoryHandler.PlaceResult.Placed)
                 return "";
             if (result is { } failed && MemoryHandler.DescribeFailure(failed, Configuration.PresetLibrary.Presets[libraryIndex]) is { } reason)
@@ -449,6 +449,22 @@ public class Plugin : IDalamudPlugin
         try
         {
             return MemoryHandler.PlacePreset(Configuration.PresetLibrary.Presets[index]);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, $"An unknown error occured while attempting to place preset {index}");
+            return null;
+        }
+    }
+
+    /// <summary>文字指令用：走使用者路徑的副本與地圖範圍檢查。null＝索引無效或發生例外。</summary>
+    private MemoryHandler.PlaceResult? PlacePresetByIndexForUser(int index)
+    {
+        if (index < 0 || index >= Configuration.PresetLibrary.Presets.Count) return null;
+
+        try
+        {
+            return MemoryHandler.PlacePresetForUser(Configuration.PresetLibrary.Presets[index], Configuration.AllowCrossZonePlacement);
         }
         catch (Exception ex)
         {

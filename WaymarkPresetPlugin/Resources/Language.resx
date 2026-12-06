@@ -529,4 +529,16 @@
     <data name="TextCommandResponseExportErrorUnknownZone" xml:space="preserve">
         <value>Preset {0} is not for a duty that supports waymark presets, so it was not written to a game slot.</value>
     </data>
+    <data name="PlaceErrorWrongZone" xml:space="preserve">
+        <value>Preset "{0}" is not for the duty you are in, so it was not placed.  To place presets from other duties, enable "Allow placing presets from other duties" in the settings.</value>
+    </data>
+    <data name="PlaceErrorOutOfZoneBounds" xml:space="preserve">
+        <value>Preset "{0}" has waymarks outside the current zone's map, so it was not placed.</value>
+    </data>
+    <data name="ConfigOptionAllowCrossZonePlacement" xml:space="preserve">
+        <value>Allow placing presets from other duties (not recommended).</value>
+    </data>
+    <data name="HelpAllowCrossZonePlacement" xml:space="preserve">
+        <value>Off by default: the info pane, double-clicking a preset in the library, and the place text command only place presets that belong to the duty you are in.  When enabled, they can also place presets from other duties (for example, the same arena at a different difficulty).  Waymarks must still lie within the current zone's map.  Placement requested by other plugins (IPC) is always limited to the current duty.</value>
+    </data>
 </root>

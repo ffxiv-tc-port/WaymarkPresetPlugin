@@ -124,6 +124,40 @@ public static class ZoneInfoHandler
         return ZoneInfoDict;
     }
 
+    /// <summary>
+    /// 啟用中的標記 X／Z 都落在該區域某一張地圖貼圖（2048 px）涵蓋的世界座標內。
+    /// 區域沒有可用的地圖資料時回 true：不知道就不擋，只剩 <see cref="MaxPlausibleCoordinate"/> 那道。
+    /// </summary>
+    public static bool IsWithinZoneMaps(uint territoryTypeId, WaymarkPreset preset)
+    {
+        var maps = GetMapInfoFromTerritoryTypeID(territoryTypeId).Where(m => m.SizeFactor > 0).ToArray();
+        if (maps.Length == 0)
+            return true;
+
+        for (var i = 0; i < 8; ++i)
+        {
+            var w = preset[i];
+            if (w == null || !w.Active)
+                continue;
+
+            var inside = false;
+            foreach (var m in maps)
+            {
+                var half = 102400f / m.SizeFactor;
+                if (Math.Abs(w.X + m.Offset.X) <= half && Math.Abs(w.Z + m.Offset.Y) <= half)
+                {
+                    inside = true;
+                    break;
+                }
+            }
+
+            if (!inside)
+                return false;
+        }
+
+        return true;
+    }
+
     public static MapInfo[] GetMapInfoFromTerritoryTypeID(uint id)
     {
         var mapBaseName = GetZoneInfoFromTerritoryTypeID(id).MapBaseName;
