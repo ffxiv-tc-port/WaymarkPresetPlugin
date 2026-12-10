@@ -88,7 +88,7 @@ public class InfoPaneWindow : Window, IDisposable
             {
                 if (table.Success)
                 {
-                    ImGui.TableSetupColumn(Language.InfoPaneTextWaymarkColumnHeader, ImGuiTableColumnFlags.WidthFixed, 15 * ImGuiHelpers.GlobalScale);
+                    ImGui.TableSetupColumn(Language.InfoPaneTextWaymarkColumnHeader, ImGuiTableColumnFlags.WidthFixed, UiScale.Px(15));
                     ImGui.TableSetupColumn("X", ImGuiTableColumnFlags.WidthStretch);
                     ImGui.TableSetupColumn("Y", ImGuiTableColumnFlags.WidthStretch);
                     ImGui.TableSetupColumn("Z", ImGuiTableColumnFlags.WidthStretch);
@@ -118,7 +118,7 @@ public class InfoPaneWindow : Window, IDisposable
             ImGui.TextUnformatted(Language.InfoPaneTextZoneLabel.Format(zoneStr));
             ImGui.TextUnformatted(Language.InfoPaneTextLastModifiedLabel.Format(Plugin.Configuration.PresetLibrary.Presets[Plugin.LibraryWindow.SelectedPreset].Time.LocalDateTime));
 
-            ImGuiHelpers.ScaledDummy(5.0f);
+            ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
             if (ImGui.Button(Language.ButtonExporttoClipboard))
             {
                 if (Plugin.LibraryWindow.SelectedPreset >= 0 && Plugin.LibraryWindow.SelectedPreset < Plugin.Configuration.PresetLibrary.Presets.Count)

@@ -47,12 +47,6 @@ public class LibraryWindow : Window, IDisposable
 
         PositionCondition = ImGuiCond.Always;
 
-        SizeConstraints = new WindowSizeConstraints
-        {
-            MinimumSize = new Vector2(375, 375),
-            MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
-        };
-
         ReadZoneFile();
     }
 
@@ -60,6 +54,17 @@ public class LibraryWindow : Window, IDisposable
     {
         //	Try to save off the zone sort data if we have any.
         WriteZoneSortDataToFile();
+    }
+
+    public override void PreDraw()
+    {
+        base.PreDraw();
+        // Window 套用時會再乘 GlobalScale；字級要在繪製期間才讀得到，所以在這裡算。
+        SizeConstraints = new WindowSizeConstraints
+        {
+            MinimumSize = UiScale.WindowPx(375, 375),
+            MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
+        };
     }
 
     public override void PreOpenCheck()
@@ -200,7 +205,7 @@ public class LibraryWindow : Window, IDisposable
                     }
                 }
 
-                ImGuiHelpers.ScaledDummy(5.0f);
+                ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
 
                 if (ImGui.CollapsingHeader(Language.HeaderImportOptions))
                     DrawImportSection();

@@ -36,12 +36,6 @@ public class MapWindow : Window, IDisposable
     {
         Plugin = plugin;
 
-        SizeConstraints = new WindowSizeConstraints
-        {
-            MinimumSize = new Vector2(350, 380),
-            MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
-        };
-
         ReadMapViewFile();
     }
 
@@ -61,6 +55,17 @@ public class MapWindow : Window, IDisposable
         {
             Plugin.Log.Error(ex, "Exception disposing map data mutex");
         }
+    }
+
+    public override void PreDraw()
+    {
+        base.PreDraw();
+        // Window 套用時會再乘 GlobalScale；字級要在繪製期間才讀得到，所以在這裡算。
+        SizeConstraints = new WindowSizeConstraints
+        {
+            MinimumSize = UiScale.WindowPx(350, 380),
+            MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
+        };
     }
 
     public override void Draw()
@@ -145,7 +150,7 @@ public class MapWindow : Window, IDisposable
                     var mapInfo = ZoneInfoHandler.GetMapInfoFromTerritoryTypeID(territoryTypeIDToShow);
                     var cursorPosText = "X: ---, Y: ---";
                     var windowSize = ImGui.GetWindowSize();
-                    var mapWidgetSizePx = Math.Min(windowSize.X - 15 * ImGuiHelpers.GlobalScale, windowSize.Y - 63 * ImGuiHelpers.GlobalScale);
+                    var mapWidgetSizePx = Math.Min(windowSize.X - UiScale.Px(15), windowSize.Y - UiScale.Px(63));
 
                     //	Ensure that the submap/zoom/pan for this map exists.
                     MapViewStateData.TryAdd(territoryTypeIDToShow, new MapViewState());

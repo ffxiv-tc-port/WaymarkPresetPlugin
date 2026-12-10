@@ -100,15 +100,15 @@ public partial class ConfigWindow
     private void DrawHelpWindow_General()
     {
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral1);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral2);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral3);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral4);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral5);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral6);
     }
 
@@ -119,16 +119,16 @@ public partial class ConfigWindow
 
         ImGui.Spacing();
         ImGui.TextUnformatted(Language.HelpWindowTextEditing1);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextEditing2);
     }
 
     private void DrawHelpWindow_Maps()
     {
         ImGui.TextUnformatted(Language.HelpWindowTextMaps1);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextMaps2);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextMaps3);
     }
 
@@ -139,7 +139,7 @@ public partial class ConfigWindow
         using (ImRaii.PushIndent())
             ImGui.TextUnformatted(Language.HelpWindowTextCoordinates2);
 
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         if (CoordinateSystemsDiagram != null)
         {
             const float imgWidthScale = 0.75f;
@@ -161,14 +161,14 @@ public partial class ConfigWindow
         ImGui.Spacing();
         ImGui.TextUnformatted(Language.CircleComputerTextInstructions1);
 
-        ImGuiHelpers.ScaledDummy(5.0f);
+        ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
 
         ImGui.InputFloat3(Language.CircleComputerTextCenterPosition, ref CircleComputerCenter);
         ImGui.InputFloat(Language.CircleComputerTextRadius, ref CircleComputerRadiusYalms);
         ImGui.SliderInt(Language.CircleComputerTextNumberofPoints, ref CircleComputerNumPoints, 1, 8);
         ImGui.InputFloat(Language.CircleComputerTextAngleOffset, ref CircleComputerAngleOffsetDeg);
 
-        ImGuiHelpers.ScaledDummy(5.0f);
+        ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
 
         var points = ComputeRadialPositions(CircleComputerCenter, CircleComputerRadiusYalms, CircleComputerNumPoints, CircleComputerAngleOffsetDeg);
         for (var i = 0; i < 8; ++i)
@@ -192,7 +192,7 @@ public partial class ConfigWindow
             }
         }
 
-        ImGuiHelpers.ScaledDummy(5.0f);
+        ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
 
         var copyIntoEditorButtonText = Language.ButtonCopyPointsfromCircleComputer;
         if (Plugin.EditorWindow.EditingPreset)
