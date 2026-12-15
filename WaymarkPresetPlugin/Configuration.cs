@@ -146,6 +146,15 @@ public class Configuration : IPluginConfiguration
         set { mShowLibraryZoneFilterBox = value; }
     }
 
+    // 使用者路徑（資訊面板、清單雙擊、文字指令）放置別的副本的預設；IPC 一律只放目前副本的，不看這個。
+    public bool mAllowCrossZonePlacement = false;
+
+    public bool AllowCrossZonePlacement
+    {
+        get { return mAllowCrossZonePlacement; }
+        set { mAllowCrossZonePlacement = value; }
+    }
+
     public string GetZoneName(ushort ID)
     {
         return GetZoneNameDelegate(ID, ShowIDNumberNextToZoneNames);

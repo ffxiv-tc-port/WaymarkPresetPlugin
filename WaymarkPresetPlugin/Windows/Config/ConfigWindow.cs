@@ -13,18 +13,23 @@ public partial class ConfigWindow : Window, IDisposable
     {
         Plugin = plugin;
 
-        SizeConstraints = new WindowSizeConstraints
-        {
-            MinimumSize = new Vector2(450, 540),
-            MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
-        };
-
         InitHelp();
     }
 
     public void Dispose()
     {
         CoordinateSystemsDiagram?.Dispose();
+    }
+
+    public override void PreDraw()
+    {
+        base.PreDraw();
+        // Window 套用時會再乘 GlobalScale；字級要在繪製期間才讀得到，所以在這裡算。
+        SizeConstraints = new WindowSizeConstraints
+        {
+            MinimumSize = UiScale.WindowPx(450, 540),
+            MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
+        };
     }
 
     public override void Draw()

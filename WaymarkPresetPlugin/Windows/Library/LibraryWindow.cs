@@ -8,6 +8,7 @@ using Dalamud.Interface.Components;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Dalamud.Bindings.ImGui;
@@ -22,6 +23,7 @@ public class LibraryWindow : Window, IDisposable
     private readonly Plugin Plugin;
 
     private string PresetImportString = "";
+    private string? ImportRejection;
     public int SelectedPreset { get; private set; } = -1;
     private uint GameSlotDropdownSelection = 1;
     private bool FieldMarkerAddonWasOpen { get; set; }
@@ -46,12 +48,6 @@ public class LibraryWindow : Window, IDisposable
 
         PositionCondition = ImGuiCond.Always;
 
-        SizeConstraints = new WindowSizeConstraints
-        {
-            MinimumSize = new Vector2(375, 375),
-            MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
-        };
-
         ReadZoneFile();
     }
 
@@ -59,6 +55,17 @@ public class LibraryWindow : Window, IDisposable
     {
         //	Try to save off the zone sort data if we have any.
         WriteZoneSortDataToFile();
+    }
+
+    public override void PreDraw()
+    {
+        base.PreDraw();
+        // Window 套用時會再乘 GlobalScale；字級要在繪製期間才讀得到，所以在這裡算。
+        SizeConstraints = new WindowSizeConstraints
+        {
+            MinimumSize = UiScale.WindowPx(375, 375),
+            MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
+        };
     }
 
     public override void PreOpenCheck()
@@ -89,7 +96,7 @@ public class LibraryWindow : Window, IDisposable
 
     public override void OnOpen()
     {
-        if (Plugin.Configuration.AlwaysShowInfoPane || SelectedPreset > 0)
+        if (Plugin.Configuration.AlwaysShowInfoPane || SelectedPreset >= 0)
             Plugin.InfoPaneWindow.IsOpen = true;
     }
 
@@ -113,21 +120,20 @@ public class LibraryWindow : Window, IDisposable
 
         var saveCurrentWaymarksButtonText = Language.ButtonSaveCurrentWaymarks;
         ImGui.SameLine(ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(saveCurrentWaymarksButtonText).X - ImGui.GetStyle().FramePadding.X * 2 + ImGui.GetStyle().WindowPadding.X);
-        if (ImGui.Button(saveCurrentWaymarksButtonText))
+        var gameFunctionsAvailable = MemoryHandler.GameFunctionsAvailable;
+        using (ImRaii.Disabled(!gameFunctionsAvailable))
         {
-            FieldMarkerPreset currentWaymarks = new();
-            if (MemoryHandler.GetCurrentWaymarksAsPresetData(ref currentWaymarks))
-                if (Plugin.Configuration.PresetLibrary.ImportPreset(currentWaymarks) >= 0)
-                    Plugin.Configuration.Save();
+            if (ImGui.Button(saveCurrentWaymarksButtonText))
+            {
+                FieldMarkerPreset currentWaymarks = new();
+                if (MemoryHandler.GetCurrentWaymarksAsPresetData(ref currentWaymarks))
+                    if (Plugin.Configuration.PresetLibrary.ImportPreset(currentWaymarks) >= 0)
+                        Plugin.Configuration.Save();
+            }
         }
-        else
-        {
-            using var _ = ImRaii.PushColor(ImGuiCol.Button, style.Colors[(int)ImGuiCol.Button] * 0.5f)
-                                .Push(ImGuiCol.ButtonHovered, style.Colors[(int)ImGuiCol.Button])
-                                .Push(ImGuiCol.ButtonActive, style.Colors[(int)ImGuiCol.Button])
-                                .Push(ImGuiCol.Text, style.Colors[(int)ImGuiCol.TextDisabled]);
-            ImGui.Button(saveCurrentWaymarksButtonText);
-        }
+
+        if (!gameFunctionsAvailable && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            ImGui.SetTooltip(Language.GameFunctionUnavailable);
 
         // The string to use for filtering the list of zones
         var zoneFilterString = "";
@@ -200,7 +206,7 @@ public class LibraryWindow : Window, IDisposable
                     }
                 }
 
-                ImGuiHelpers.ScaledDummy(5.0f);
+                ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
 
                 if (ImGui.CollapsingHeader(Language.HeaderImportOptions))
                     DrawImportSection();
@@ -278,8 +284,7 @@ public class LibraryWindow : Window, IDisposable
                 //	Place preset when its entry in the library window is double clicked.
                 if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
                 {
-                    var preset = Plugin.Configuration.PresetLibrary.Presets[indices[i]].GetAsGamePreset();
-                    MemoryHandler.PlacePreset(preset);
+                    MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[indices[i]], Plugin.Configuration.AllowCrossZonePlacement);
                 }
             }
 
@@ -386,8 +391,7 @@ public class LibraryWindow : Window, IDisposable
                     //	Place preset when its entry in the library window is double clicked.
                     if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
                     {
-                        var preset = Plugin.Configuration.PresetLibrary.Presets[i].GetAsGamePreset();
-                        MemoryHandler.PlacePreset(preset);
+                        MemoryHandler.PlacePresetFromUi(Plugin.Configuration.PresetLibrary.Presets[i], Plugin.Configuration.AllowCrossZonePlacement);
                     }
                 }
 
@@ -562,7 +566,12 @@ public class LibraryWindow : Window, IDisposable
                 PresetImportString = "";
                 Plugin.Configuration.Save();
             }
+
+            ImportRejection = Plugin.Configuration.PresetLibrary.LastImportRejection;
         }
+
+        if (ImportRejection != null)
+            ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), ImportRejection);
 
         if (ImGui.Button(Language.MainWindowTextImportfromGameSlotLabel))
         {
@@ -628,6 +637,9 @@ public class LibraryWindow : Window, IDisposable
         ImGuiComponents.HelpMarker(Language.HelpBackupCurrentConfig);
     }
 
+    // 排序檔沒讀進來：下次寫入前先另存原檔，另存不成就不寫。
+    private bool ZoneSortUnread;
+
     private void ReadZoneFile()
     {
         //	Try to read in the zone sort data.
@@ -648,6 +660,7 @@ public class LibraryWindow : Window, IDisposable
         }
         catch (Exception ex)
         {
+            ZoneSortUnread = true;
             Plugin.Log.Warning(ex, "Unable to load library zone sort data");
         }
     }
@@ -661,7 +674,15 @@ public class LibraryWindow : Window, IDisposable
             {
                 var jsonStr = JsonConvert.SerializeObject(sortData);
                 var zoneSortDataFilePath = Path.Join(Plugin.PluginInterface.GetPluginConfigDirectory(), ZoneSortDataFileNameV1);
-                File.WriteAllText(zoneSortDataFilePath, jsonStr);
+                if (ZoneSortUnread && File.Exists(zoneSortDataFilePath))
+                {
+                    var backup = $"{zoneSortDataFilePath}.bad-{DateTime.Now:yyyyMMdd-HHmmss-fff}";
+                    File.Copy(zoneSortDataFilePath, backup);
+                    Plugin.Log.Information($"先前沒讀進來的副本排序檔已另存為 {Path.GetFileName(backup)}，接著寫入目前的排序。");
+                }
+
+                ZoneSortUnread = false;
+                FilesystemUtil.WriteAllTextSafe(zoneSortDataFilePath, jsonStr);
             }
         }
         catch (Exception ex)
@@ -695,7 +716,6 @@ public class LibraryWindow : Window, IDisposable
 
     private bool IsZoneFilteredBySearch(string zoneFilterString, ZoneInfo zoneInfo)
     {
-        var matchingZones = LibraryWindowZoneSearcher.GetMatchingZones(zoneFilterString);
-        return zoneFilterString.Length == 0 || matchingZones.Any(id => id == zoneInfo.ContentFinderConditionID);
+        return zoneFilterString.Length == 0 || LibraryWindowZoneSearcher.Matches(zoneFilterString, zoneInfo.ContentFinderConditionID);
     }
 }

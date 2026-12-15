@@ -80,7 +80,7 @@ public class EditorWindow : Window, IDisposable
             ImGui.TextUnformatted(Language.EditWindowTextName);
             ImGui.SameLine();
             ImGui.InputText("##PresetName", ref ScratchEditingPreset.Name, 128);
-            ImGuiHelpers.ScaledDummy(3.0f);
+            ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
 
             using (ImRaii.Group())
             {
@@ -149,7 +149,7 @@ public class EditorWindow : Window, IDisposable
                     }
                 }
 
-                ImGuiHelpers.ScaledDummy(3.0f);
+                ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
 
                 ImGui.TextUnformatted(Language.EditWindowTextZoneDropdownLabel);
                 using var combo = ImRaii.Combo("##MapID", Plugin.Configuration.GetZoneName(ScratchEditingPreset.MapID));
@@ -179,7 +179,7 @@ public class EditorWindow : Window, IDisposable
                 }
             }
 
-            ImGuiHelpers.ScaledDummy(5.0f);
+            ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
 
             if (ImGui.Button(Language.ButtonSave))
             {

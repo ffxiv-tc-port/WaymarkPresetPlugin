@@ -18,6 +18,7 @@ internal static class IpcProvider
     private static ICallGateProvider<string, uint, bool> CallGatePlacePresetByNameAndTerritoryType;
     private static ICallGateProvider<string, ushort, bool> CallGatePlacePresetByNameAndContentFinderCondition;
 
+    //	冷卻只在真的送出放置時才開始計時：條件不符而沒放的呼叫回 false、不吃冷卻。
     //	Just in case someone fucks up calling our placement IPC; I don't want someone else making me try to place waymarks 60 times a second and getting people banned.
     private static DateTimeOffset TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
     private static readonly TimeSpan IPCPresetPlacementCooldown = new(0, 0, 3);
@@ -70,86 +71,60 @@ internal static class IpcProvider
     }
 
     private static SortedDictionary<int, string> GetPresetsForCurrentArea()
-    {
-        var presets = new SortedDictionary<int, string>();
-        if (Plugin == null)
-            return presets;
-
-        foreach (var index in Plugin.InternalCommand_GetPresetsForCurrentArea())
-            presets.Add(index, Plugin.GetLibraryPresetName(index));
-
-        return presets;
-    }
+        => GetPresets("GetPresetsForCurrentArea", p => p.InternalCommand_GetPresetsForCurrentArea());
 
     private static SortedDictionary<int, string> GetPresetsForTerritoryType(uint territoryType)
-    {
-        var presets = new SortedDictionary<int, string>();
-        if (Plugin == null)
-            return presets;
-
-        foreach (var index in Plugin.InternalCommand_GetPresetsForTerritoryType(territoryType))
-            presets.Add(index, Plugin.GetLibraryPresetName(index));
-
-        return presets;
-    }
+        => GetPresets("GetPresetsForTerritoryType", p => p.InternalCommand_GetPresetsForTerritoryType(territoryType));
 
     private static SortedDictionary<int, string> GetPresetsForContentFinderCondition(ushort contentFinderCondition)
-    {
-        var presets = new SortedDictionary<int, string>();
-        if (Plugin == null)
-            return presets;
-
-        foreach (var index in Plugin.InternalCommand_GetPresetsForContentFinderCondition(contentFinderCondition))
-            presets.Add(index, Plugin.GetLibraryPresetName(index));
-
-        return presets;
-    }
+        => GetPresets("GetPresetsForContentFinderCondition", p => p.InternalCommand_GetPresetsForContentFinderCondition(contentFinderCondition));
 
     private static bool PlacePresetByIndex(int index)
-    {
-        Plugin.Log.Information($"IPC request received to place a preset.  Index: {index}");
-        if (Plugin == null)
-            return false;
-        if (DateTimeOffset.UtcNow - TimeOfLastPresetPlacement < IPCPresetPlacementCooldown)
-            return false;
-
-        TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
-        return Plugin.InternalCommand_PlacePresetByIndex(index);
-    }
+        => Place("PlacePresetByIndex", $"Index: {index}", p => p.InternalCommand_PlacePresetByIndex(index));
 
     private static bool PlacePresetByName(string presetName)
-    {
-        Plugin.Log.Information($"IPC request received to place a preset.  Preset Name: {presetName}");
-        if (Plugin == null)
-            return false;
-        if (DateTimeOffset.UtcNow - TimeOfLastPresetPlacement < IPCPresetPlacementCooldown)
-            return false;
-
-        TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
-        return Plugin.InternalCommand_PlacePresetByName(presetName);
-    }
+        => Place("PlacePresetByName", $"Preset Name: {presetName}", p => p.InternalCommand_PlacePresetByName(presetName));
 
     private static bool PlacePresetByNameAndTerritoryType(string presetName, uint territoryType)
-    {
-        Plugin.Log.Information($"IPC request received to place a preset.  Preset Name: {presetName}, TerritoryType: {territoryType}");
-        if (Plugin == null)
-            return false;
-        if (DateTimeOffset.UtcNow - TimeOfLastPresetPlacement < IPCPresetPlacementCooldown)
-            return false;
-
-        TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
-        return Plugin.InternalCommand_PlacePresetByNameAndTerritoryType(presetName, territoryType);
-    }
+        => Place("PlacePresetByNameAndTerritoryType", $"Preset Name: {presetName}, TerritoryType: {territoryType}",
+            p => p.InternalCommand_PlacePresetByNameAndTerritoryType(presetName, territoryType));
 
     private static bool PlacePresetByNameAndContentFinderCondition(string presetName, ushort contentFinderCondition)
-    {
-        Plugin.Log.Information($"IPC request received to place a preset.  Preset Name: {presetName}, ContentFinderCondition: {contentFinderCondition}");
-        if (Plugin == null)
-            return false;
-        if (DateTimeOffset.UtcNow - TimeOfLastPresetPlacement < IPCPresetPlacementCooldown)
-            return false;
+        => Place("PlacePresetByNameAndContentFinderCondition", $"Preset Name: {presetName}, ContentFinderCondition: {contentFinderCondition}",
+            p => p.InternalCommand_PlacePresetByNameAndContentFinderCondition(presetName, contentFinderCondition));
 
-        TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
-        return Plugin.InternalCommand_PlacePresetByNameAndContentFinderCondition(presetName, contentFinderCondition);
+    /// <summary>查詢端點共用：回主執行緒、插件已卸載回空表。</summary>
+    private static SortedDictionary<int, string> GetPresets(string endpoint, Func<Plugin, List<int>> find)
+    {
+        return IpcFrameworkGate.Get($"{Plugin.InternalName}.{endpoint}", () =>
+        {
+            var presets = new SortedDictionary<int, string>();
+            if (Plugin == null)
+                return presets;
+
+            foreach (var index in find(Plugin))
+                presets.Add(index, Plugin.GetLibraryPresetName(index));
+
+            return presets;
+        }, new SortedDictionary<int, string>());
+    }
+
+    /// <summary>放置端點共用：回主執行緒、插件已卸載或冷卻中回 false、真的放了才開始算冷卻。</summary>
+    private static bool Place(string endpoint, string request, Func<Plugin, bool> place)
+    {
+        return IpcFrameworkGate.Get($"{Plugin.InternalName}.{endpoint}", () =>
+        {
+            Plugin.Log.Information($"IPC request received to place a preset.  {request}");
+            if (Plugin == null)
+                return false;
+            if (DateTimeOffset.UtcNow - TimeOfLastPresetPlacement < IPCPresetPlacementCooldown)
+                return false;
+
+            var placed = place(Plugin);
+            if (placed)
+                TimeOfLastPresetPlacement = DateTimeOffset.UtcNow;
+
+            return placed;
+        }, false);
     }
 }

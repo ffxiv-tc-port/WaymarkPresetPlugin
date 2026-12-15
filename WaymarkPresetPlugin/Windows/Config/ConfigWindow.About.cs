@@ -10,7 +10,7 @@ namespace WaymarkPresetPlugin.Windows.Config;
 public partial class ConfigWindow
 {
     private const float SeparatorPadding = 1.0f;
-    private static float GetSeparatorPaddingHeight => SeparatorPadding * ImGuiHelpers.GlobalScale;
+    private static float GetSeparatorPaddingHeight => UiScale.Px(SeparatorPadding);
 
     private static void About()
     {
@@ -23,7 +23,7 @@ public partial class ConfigWindow
         {
             if (contentChild)
             {
-                ImGuiHelpers.ScaledDummy(5.0f);
+                ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
 
                 ImGui.TextUnformatted(Language.Author);
                 ImGui.SameLine();
@@ -40,7 +40,7 @@ public partial class ConfigWindow
         }
 
         ImGui.Separator();
-        ImGuiHelpers.ScaledDummy(1.0f);
+        ImGui.Dummy(UiScale.Px(1.0f, 1.0f));
 
         using var bottomChild = ImRaii.Child("AboutBottomBar", new Vector2(0, 0), false, 0);
         if (bottomChild)
@@ -57,14 +57,6 @@ public partial class ConfigWindow
             {
                 if (ImGui.Button(Language.GithubIssues))
                     Dalamud.Utility.Util.OpenLink("https://github.com/Infiziert90/WaymarkPresetPlugin/issues");
-            }
-
-            ImGui.SameLine();
-
-            using (ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.12549f, 0.74902f, 0.33333f, 0.6f)))
-            {
-                if (ImGui.Button(Language.KoFi))
-                    Dalamud.Utility.Util.OpenLink("https://ko-fi.com/infiii");
             }
         }
     }

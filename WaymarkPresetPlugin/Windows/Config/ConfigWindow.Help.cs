@@ -43,6 +43,7 @@ public partial class ConfigWindow
     private float CircleComputerAngleOffsetDeg;
     private IDalamudTextureWrap CoordinateSystemsDiagram;
     private HelpWindowPage CurrentHelpPage = HelpWindowPage.General;
+    private static readonly HelpWindowPage[] HelpWindowPages = Enum.GetValues<HelpWindowPage>();
 
     private void InitHelp()
     {
@@ -57,14 +58,15 @@ public partial class ConfigWindow
 
         var style = ImGui.GetStyle();
         var cachedCurrentHelpPage = CurrentHelpPage;
-        for (var i = 0; i < Enum.GetValues<HelpWindowPage>().Length; ++i)
+        for (var i = 0; i < HelpWindowPages.Length; ++i)
         {
             if (i > 0)
                 ImGui.SameLine();
 
             using var color = ImRaii.PushColor(ImGuiCol.Button, style.Colors[(int)ImGuiCol.ButtonHovered], i == (int)cachedCurrentHelpPage);
-            if (ImGui.Button(((HelpWindowPage)i).GetTranslatedName() + $"###HelpButton_{(HelpWindowPage)i}"))
-                CurrentHelpPage = (HelpWindowPage)i;
+            var page = (HelpWindowPage)i;
+            if (ImGui.Button($"{page.GetTranslatedName()}###HelpButton_{page}"))
+                CurrentHelpPage = page;
         }
 
         using var child = ImRaii.Child("###HelpTextPane");
@@ -98,15 +100,15 @@ public partial class ConfigWindow
     private void DrawHelpWindow_General()
     {
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral1);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral2);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral3);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral4);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral5);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextGeneral6);
     }
 
@@ -117,16 +119,16 @@ public partial class ConfigWindow
 
         ImGui.Spacing();
         ImGui.TextUnformatted(Language.HelpWindowTextEditing1);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextEditing2);
     }
 
     private void DrawHelpWindow_Maps()
     {
         ImGui.TextUnformatted(Language.HelpWindowTextMaps1);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextMaps2);
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         ImGui.TextUnformatted(Language.HelpWindowTextMaps3);
     }
 
@@ -137,7 +139,7 @@ public partial class ConfigWindow
         using (ImRaii.PushIndent())
             ImGui.TextUnformatted(Language.HelpWindowTextCoordinates2);
 
-        ImGuiHelpers.ScaledDummy(3.0f);
+        ImGui.Dummy(UiScale.Px(3.0f, 3.0f));
         if (CoordinateSystemsDiagram != null)
         {
             const float imgWidthScale = 0.75f;
@@ -159,14 +161,14 @@ public partial class ConfigWindow
         ImGui.Spacing();
         ImGui.TextUnformatted(Language.CircleComputerTextInstructions1);
 
-        ImGuiHelpers.ScaledDummy(5.0f);
+        ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
 
         ImGui.InputFloat3(Language.CircleComputerTextCenterPosition, ref CircleComputerCenter);
         ImGui.InputFloat(Language.CircleComputerTextRadius, ref CircleComputerRadiusYalms);
         ImGui.SliderInt(Language.CircleComputerTextNumberofPoints, ref CircleComputerNumPoints, 1, 8);
         ImGui.InputFloat(Language.CircleComputerTextAngleOffset, ref CircleComputerAngleOffsetDeg);
 
-        ImGuiHelpers.ScaledDummy(5.0f);
+        ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
 
         var points = ComputeRadialPositions(CircleComputerCenter, CircleComputerRadiusYalms, CircleComputerNumPoints, CircleComputerAngleOffsetDeg);
         for (var i = 0; i < 8; ++i)
@@ -190,7 +192,7 @@ public partial class ConfigWindow
             }
         }
 
-        ImGuiHelpers.ScaledDummy(5.0f);
+        ImGui.Dummy(UiScale.Px(5.0f, 5.0f));
 
         var copyIntoEditorButtonText = Language.ButtonCopyPointsfromCircleComputer;
         if (Plugin.EditorWindow.EditingPreset)
@@ -218,6 +220,8 @@ public partial class ConfigWindow
             }
 
             var newPresetIndex = Plugin.Configuration.PresetLibrary.ImportPreset(newPreset);
+            if (newPresetIndex >= 0)
+                Plugin.Configuration.Save();
             if (!Plugin.EditorWindow.EditingPreset && newPresetIndex >= 0 && newPresetIndex < Plugin.Configuration.PresetLibrary.Presets.Count)
                 Plugin.LibraryWindow.TrySetSelectedPreset(newPresetIndex);
         }

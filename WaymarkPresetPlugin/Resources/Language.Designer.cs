@@ -672,7 +672,7 @@ namespace WaymarkPresetPlugin.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Automatically loads the first five presets that exist in the library for a zone when you load into it.  THIS WILL OVERWRITE THE GAME&apos;S SLOTS WITHOUT WARNING, so please do not turn this on until you are certain that you have saved any data that you want to keep.  Consider using this with the auto-import option below to reduce the risk of inadvertent preset loss..
+        ///   Looks up a localized string similar to When you load into a zone, automatically fills all of the game&apos;s preset slots, in order, with that zone&apos;s presets from the library; any remaining slots are cleared.  THIS WILL OVERWRITE THE GAME&apos;S SLOTS WITHOUT WARNING, so please do not turn this on until you are certain that you have saved any data that you want to keep.  Consider using this with the auto-import option below to reduce the risk of inadvertent preset loss..
         /// </summary>
         internal static string HelpAutoloadpresetsfromLibrary {
             get {
@@ -965,15 +965,6 @@ namespace WaymarkPresetPlugin.Resources {
         internal static string InvalidDataWarning {
             get {
                 return ResourceManager.GetString("InvalidDataWarning", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Ko-Fi Tip.
-        /// </summary>
-        internal static string KoFi {
-            get {
-                return ResourceManager.GetString("KoFi", resourceCulture);
             }
         }
         
@@ -1302,7 +1293,7 @@ namespace WaymarkPresetPlugin.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Copies one of the game&apos;s five preset slots to the library.  Usage: &quot;{0} slot&quot;.  The slot number can be any valid game slot.  Command-line import of a formatted preset string is not supported due to length restrictions in the game&apos;s chat box..
+        ///   Looks up a localized string similar to Copies one of the game&apos;s preset slots to the library.  Usage: &quot;{0} slot&quot;.  The slot number can be any valid game slot.  Command-line import of a formatted preset string is not supported due to length restrictions in the game&apos;s chat box..
         /// </summary>
         internal static string TextCommandResponseHelpImport {
             get {
@@ -1541,6 +1532,87 @@ namespace WaymarkPresetPlugin.Resources {
         internal static string WindowTitleWaymarkLibrary {
             get {
                 return ResourceManager.GetString("WindowTitleWaymarkLibrary", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Waymarks can't be placed right now (in combat, not in a duty that allows waymark presets, or still loading)..
+        /// </summary>
+        internal static string PlaceErrorNotAllowedHere {
+            get {
+                return ResourceManager.GetString("PlaceErrorNotAllowedHere", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unavailable: the game function could not be found after a game update..
+        /// </summary>
+        internal static string GameFunctionUnavailable {
+            get {
+                return ResourceManager.GetString("GameFunctionUnavailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preset &quot;{0}&quot; has invalid coordinates (not a number, or far outside any map), so it was not placed..
+        /// </summary>
+        internal static string PlaceErrorBadCoordinates {
+            get {
+                return ResourceManager.GetString("PlaceErrorBadCoordinates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The preset has invalid coordinates (not a number, or far outside any map) and was not imported..
+        /// </summary>
+        internal static string ImportErrorBadCoordinates {
+            get {
+                return ResourceManager.GetString("ImportErrorBadCoordinates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preset {0} is not for a duty that supports waymark presets, so it was not written to a game slot..
+        /// </summary>
+        internal static string TextCommandResponseExportErrorUnknownZone {
+            get {
+                return ResourceManager.GetString("TextCommandResponseExportErrorUnknownZone", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preset &quot;{0}&quot; is not for the duty you are in, so it was not placed.  To place presets from other duties, enable &quot;Allow placing presets from other duties&quot; in the settings..
+        /// </summary>
+        internal static string PlaceErrorWrongZone {
+            get {
+                return ResourceManager.GetString("PlaceErrorWrongZone", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preset &quot;{0}&quot; has waymarks outside the current zone&apos;s map, so it was not placed..
+        /// </summary>
+        internal static string PlaceErrorOutOfZoneBounds {
+            get {
+                return ResourceManager.GetString("PlaceErrorOutOfZoneBounds", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Allow placing presets from other duties (not recommended)..
+        /// </summary>
+        internal static string ConfigOptionAllowCrossZonePlacement {
+            get {
+                return ResourceManager.GetString("ConfigOptionAllowCrossZonePlacement", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Off by default: the info pane, double-clicking a preset in the library, and the place text command only place presets that belong to the duty you are in.  When enabled, they can also place presets from other duties (for example, the same arena at a different difficulty).  Waymarks must still lie within the current zone&apos;s map.  Placement requested by other plugins (IPC) is always limited to the current duty..
+        /// </summary>
+        internal static string HelpAllowCrossZonePlacement {
+            get {
+                return ResourceManager.GetString("HelpAllowCrossZonePlacement", resourceCulture);
             }
         }
     }
